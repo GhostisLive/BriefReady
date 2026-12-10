@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+.env*
+!.env.example
+*.log
+.DS_Store
+
+agent.md
+product.md 
+AGENTS.md
