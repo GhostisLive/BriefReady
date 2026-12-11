@@ -18,4 +18,5 @@ next-env.d.ts
 .agents
 pnpm-lock.yaml
 pnpm-workspace.yaml
+docs/
 
