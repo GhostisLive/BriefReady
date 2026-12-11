@@ -16,7 +16,7 @@ for (const row of rows) {
         questionId: question ? "q" : null, evidence: quote ? [{ sourceId: "s", quote, start, end: start + quote.length }] : [] }],
       questions: question ? [{ id: "q", category, text: question }] : [],
     });
-    const result = exportBrief(draft);
+    const result = exportBrief(draft, new Set(["f"]));
     expect(result.checklist).toBe(checklist ? "- " + checklist : "");
     expect(result.brief).toBe(category + ": " + (status === "confirmed" ? quote : "To be confirmed"));
   });
@@ -34,9 +34,21 @@ it("rejects unsupported spans, conflicts, invented references and duplicate IDs"
 it("keeps blockers before preferences and excludes speculative booking branches", () => {
   const questions = ["preference", "timing"].map(category => ({ id: category, text: category, category }));
   const draft = parseDraft(sources, { findings: [item, { ...item, id: "branch", status: "unclear", statement: "Automatic reservations", questionId: "timing" }], questions });
-  expect(exportBrief(draft)).toMatchObject({ checklist: "- site", questions: "timing\npreference" });
+  expect(exportBrief(draft, new Set(["f"]))).toMatchObject({ checklist: "- site", questions: "timing\npreference" });
 });
 it("preserves source whitespace and enforces input limits", () => {
   for (const text of [" ", "x".repeat(10001)]) expect(sourceSchema.safeParse({ ...sources[0], text }).success).toBe(false);
   expect(sourceSchema.parse({ ...sources[0], text: "  site  " }).text).toBe("  site  ");
+});
+
+it("limits scope forks to three distinct, evidence-backed decisions with questions", () => {
+  const fork = {first:"Request", firstImplication:"Staff confirm.", second:"Reserve", secondImplication:"Website confirms."};
+  const finding = {...item, status:"unclear", questionId:"q", fork};
+  const questions = [{id:"q", category:"scope", text:"Who confirms?"}];
+  const findings = Array.from({length:4}, (_,n)=>({...finding,id:String(n)}));
+  expect(parseDraft(sources,{findings:findings.slice(0,3),questions}).findings).toHaveLength(3);
+  for (const invalid of [findings,[{...finding,evidence:[],status:"missing"}],[{...finding,questionId:null}],
+    [{...finding,fork:{...fork,second:fork.first}}]]) {
+    expect(()=>parseDraft(sources,{findings:invalid,questions})).toThrow();
+  }
 });

@@ -11,8 +11,9 @@ const evidence = z.strictObject({
 }).readonly();
 const category = z.enum(["deliverable", "constraint", "scope", "timing", "dependency", "acceptance", "preference"]);
 const question = z.strictObject({ id, category, text: text(500) }).readonly();
+export const scopeFork = z.strictObject({ first: text(120), firstImplication: text(300), second: text(120), secondImplication: text(300) });
 const finding = z.strictObject({
-  id, category, status: z.enum(["confirmed", "unclear", "missing"]), statement: text(1000),
+  fork: scopeFork.optional(), id, topic: text(80).optional(), category, status: z.enum(["confirmed", "unclear", "missing"]), statement: text(1000),
   evidence: z.array(evidence).max(12).readonly(), questionId: id.nullable(), conflict: z.boolean(),
 }).readonly();
 const draft = z.strictObject({
@@ -27,7 +28,9 @@ export function parseDraft(sourceInput: unknown, output: unknown) {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
     if (![uniqueIds(sources), uniqueIds(findings), uniqueIds(questions)].every(Boolean))
       fail("Duplicate identifier");
+    if (findings.filter(f => f.fork).length > 3) fail("Too many scope forks");
     for (const f of findings) {
+      if (f.fork && (!f.evidence.length || !f.questionId || f.fork.first === f.fork.second)) fail("Invalid scope fork");
       if ((f.status === "missing") !== (f.evidence.length === 0)) fail("Invalid evidence count: " + f.id);
       if (f.status === "confirmed" && !f.evidence.some(e => e.quote === f.statement))
         fail("Confirmed wording must match a cited quote: " + f.id);
@@ -43,10 +46,10 @@ export function parseDraft(sourceInput: unknown, output: unknown) {
   }).parse(output);
 }
 
-export function exportBrief({ findings, questions }: ReturnType<typeof parseDraft>) {
+export function exportBrief({ findings, questions }: ReturnType<typeof parseDraft>, reviewed: ReadonlySet<string> = new Set()) {
   return {
     brief: findings.map(f => f.category + ": " + (f.status === "confirmed" ? f.statement : "To be confirmed")).join("\n"),
-    checklist: findings.filter(f => f.category === "deliverable" && f.status === "confirmed")
+    checklist: findings.filter(f => reviewed.has(f.id) && f.category === "deliverable" && f.status === "confirmed")
       .map(f => "- " + f.statement).join("\n"),
     questions: [...questions].sort((a, b) => Number(a.category === "preference") - Number(b.category === "preference"))
       .map(q => q.text).join("\n"),

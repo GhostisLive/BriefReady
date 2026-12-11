@@ -4,7 +4,7 @@ A clearer brief, before work begins.
 
 BriefReady turns a vague client request into evidence-linked requirements, focused clarification questions and an editable brief. Scope Forks expose alternative meanings before they become accidental commitments.
 
-**Status:** Phase 2 evidence validation and text exports are implemented in the domain layer. The home page runs without credentials.
+**Status:** Paste a request for Groq analysis or draft manually. Review evidence and client replies before copying a checklist. Session data clears on refresh.
 
 ## Start here
 - [Product plan](product.md): scope, acceptance criteria, architecture, demo and evaluation targets.
@@ -35,8 +35,27 @@ After building, run `npm run test:e2e` with Google Chrome installed. Unit tests 
 
 Copy .env.example to .env.local when wiring inference. Set a server-only GROQ_API_KEY and verify the chosen GROQ_MODEL against provider availability. Never prefix secrets with NEXT_PUBLIC_. Do not commit .env.local.
 
-## Demo fixture
-Use fixtures/requests/booking.txt. The intended result preserves the website request, flags modern/quickly/booking as unclear and asks for scope, date, content ownership and acceptance decisions. No booking interpretation becomes a confirmed deliverable without supporting reviewed evidence.
+## Clinic demo
+
+1. Paste this synthetic request and select **Analyse**.
+
+   > Build a clinic website with a contact form. Let patients book appointments. No online payments. We have not decided on a launch date.
+
+2. Open the booking finding. Compare a staff-approved appointment request with an instantly confirmed reservation. Select a working interpretation and show that the checklist still excludes both possibilities.
+3. Record the client's reply on the booking finding.
+
+   > Show available times. Patients will call reception to book.
+
+4. Use the reply as the revised deliverable, check it against the highlighted evidence, and confirm the checked item. Copy the checklist. It should contain only the client's revised wording. Copy the full brief to show the payment constraint and unresolved launch date alongside it.
 
 ## Team and provenance
 The supplied BriefReady proposal names Binary Beans and lists Rwitabrato Hanpal and Anushka Ghosh. CodeEncoders is the workspace directory name. Evaluation targets and proposed team responsibilities are documented in the product plan.
+
+To run the live synthetic smoke test, configure the server-only Groq key in
+`.env.local`, build, then run `TEST_LIVE_GROQ=1 npm run test:e2e`.
+
+For the live fixture evaluation, run
+`TEST_LIVE_GROQ=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/live-evaluation.test.ts`.
+It compares each validated draft with the fixture’s labelled status, category and evidence phrase. Explicit recall uses the 11 confirmed labels. The fixtures label one expected finding per request, so this score cannot establish the correctness of every additional model finding.
+
+The [Round 1 progress audit and proposed Round 3 improvements](docs/round-progress.md) include a local judging walkthrough, acceptance checks and the three commitments drafted for submission.

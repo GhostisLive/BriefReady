@@ -10,8 +10,11 @@ test-results/
 .DS_Store
 
 agent.md
-product.md 
+product.md
 AGENTS.md
 *.tsbuildinfo
 next-env.d.ts
 .agents
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
