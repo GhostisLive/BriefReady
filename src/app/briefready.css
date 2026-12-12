@@ -18,28 +18,36 @@
 .briefready .nav button.active{color:#253e34;border-bottom:2px solid #253e34;font-weight:700}
 .briefready .screen{display:none}
 .briefready .screen.active{display:block}
-.briefready .layout{display:grid;grid-template-columns:1.12fr .88fr;gap:18px;margin-top:23px;align-items:start}
+.briefready .layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:23px;align-items:start}
 .briefready .board{padding:13px;background:#e7e5db;border-radius:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .briefready .piece{border:1px solid transparent;border-radius:5px;min-height:104px;padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:#253e34;color:#f6f3e9;overflow-wrap:anywhere;transition:background .18s}
-.briefready .piece.wide{grid-column:1/-1;min-height:110px;background:#c5d3b2;color:#263729}
-.briefready .piece.empty{background:repeating-linear-gradient(-45deg,#ebe8de,#ebe8de 5px,#e2dfd4 5px,#e2dfd4 6px);border:1px dashed #a29d8b;color:#665f50}
+.briefready .piece.confirmed{background:#e4ebdc;color:#263729;border-color:#b8c9ae}
+.briefready .board:not(:has(.piece:nth-child(5))) { grid-template-columns:1fr }
+.briefready .piece.empty { background:#fff3d9; border-color:#e0c48b; color:#654419 }
+.briefready .piece.missing { background:#faf9f3; border:1px dashed #aaa896; color:#54584d }
 .briefready .piece.selected{outline:1px solid #253e34;outline-offset:2px}
 .briefready .piece.empty.selected{background:#f6d66c;color:#2b281e;border:1px solid #2b281e;box-shadow:3px 3px 0 #2b281e;outline:none}
 .briefready .piece.resolved{background:#c5d3b2;color:#253e34}
-.briefready .piece strong{font-size:15px;letter-spacing:-.4px}
-.briefready .piece.wide strong{font-size:24px;letter-spacing:-.8px}
-.briefready .piece small{font-size:13px;opacity:.8}
-.briefready .side{border-top:2px solid #34372e;padding-top:13px}
+.briefready .piece strong{font-size:18px;letter-spacing:-.5px;line-height:1.25}
+.briefready .piece small{font-size:13px}
+.briefready .side {
+  background:#fffefa;
+  border:1px solid #d7d4c9;
+  border-radius:16px;
+  padding:clamp(16px,2vw,28px);
+  box-shadow:0 6px 16px #253e3409;
+}
 .briefready .quote{font:17px/1.7 Georgia,serif}
 .briefready mark{background:none;color:inherit}
 .briefready mark.active{background:#f6d66c;color:#2b281e;box-shadow:0 0 0 2px #f6d66c}
-.briefready .question{background:#fffdf4;padding:16px;border:1px solid #d7d2c1;box-shadow:3px 3px 0 #dedacf;margin-top:15px}
+.briefready .question { border-top:1px solid #dddace; padding-top:14px; margin-top:14px }
 .briefready .question h2{font-size:21px;letter-spacing:-.7px;line-height:1.2;margin:10px 0}
 .briefready .tag{font:10px ui-monospace,monospace;color:#8b630e}
 .briefready .answer{width:100%;background:#f4f2e9;border:1px solid #d7d2c1;padding:9px;resize:vertical;min-height:68px;margin:12px 0 8px;border-radius:3px}
 .briefready .primary{background:#253e34;color:#fffdf4;border:1px solid #253e34;border-radius:9px;font-weight:650;padding:13px 18px;font-size:14px}
 .briefready .primary:hover{background:#3b5948}
-.briefready .outline{background:transparent;border:1px solid #a7a99b;border-radius:4px;padding:9px 12px;font-size:14px}
+.briefready .outline { background:#fffefa; border:1px solid #a7a99b; border-radius:9px; padding:12px 16px; font-size:14px; font-weight:600 }
+.briefready .outline:hover:enabled { background:#e5efdf; border-color:#52775e }
 .briefready .link{background:none;border:0;text-decoration:underline;text-underline-offset:3px;font-size:13px;padding:5px 0}
 .briefready .rule{height:1px;background:#d7d4c9;margin:15px 0}
 .briefready .footer{padding:18px 5%;font-size:13px;border-top:1px solid #d7d4c9;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -70,9 +78,14 @@ body{margin:0;background:#f4f2e9}
 
 
 .briefready .boardlabel{margin-bottom:8px}
-.briefready .piece.last{grid-column:1/-1;min-height:75px}
 .briefready .quote{margin-top:10px;white-space:pre-wrap}
-.briefready .rationale{color:#6c6859}
+.side .quote { overflow-wrap:anywhere }
+.excerpt mark + mark { margin-left:10px }
+.fullRequest summary { padding-block:10px; cursor:pointer; font-size:14px; font-weight:600 }
+.side:has(.fullRequest[open]) .excerpt { display:none }
+.briefready .reviewtools .replyLabel { margin:12px 0 0; font-weight:650; font-size:14px }
+.briefready .replyLabel + .answer { margin-top:5px }
+.briefready .rationale{color:#50594f}
 .briefready .provenance{border-top:1px solid #e3dece;margin-top:14px;padding-top:10px;font-size:12px;color:#59665e}
 .briefready .legend{display:flex;gap:12px;flex-wrap:wrap;color:#59665e;font-size:12px;margin-top:10px}
 .briefready .hint,.briefready .disclosure{font-size:13px;margin-top:10px;color:#59665e}
@@ -81,18 +94,29 @@ body{margin:0;background:#f4f2e9}
 .briefready .briefheading,
 .briefready .document,
 .briefready .briefactions {
-  max-width: 850px;
+  max-width: 100%;
   margin-inline: auto;
 }
 .briefready .document {
   margin-top: clamp(18px, 3vw, 32px);
 }
-.briefready .document > .flex {
+.briefProgress, .briefready .document > .flex, .checklistHeading {
+  display:flex;
+  align-items:center;
   flex-wrap: wrap;
-  row-gap: 4px;
+  gap:8px 14px;
 }
+.briefProgress { font-size:14px; color:#425649 }
+.briefProgress progress { width:110px; height:9px; accent-color:#356247 }
+.briefready .briefProgress .link { color:#784908; font-size:14px; font-weight:600 }
+.briefModes { display:flex; padding:3px; background:#eeefe6; border-radius:10px }
+.briefready .briefModes button { border:0; background:transparent; padding:10px 16px; font-size:14px; font-weight:600; border-radius:7px }
+.briefModes button[aria-pressed=true] { background:#253e34; color:white }
+.briefModes button[aria-pressed=false]:hover { background:#dfe6d7 }
 .briefready .document textarea {
   display: block;
+  max-width:74ch;
+  margin-inline:auto;
   min-height: clamp(180px, 42svh, 560px);
   padding: 8px clamp(4px, 2vw, 24px);
   font: clamp(16px, 2.2vw, 17px)/1.6 Georgia, serif;
@@ -127,7 +151,7 @@ body{margin:0;background:#f4f2e9}
   margin-top: 22px;
   max-width: 39ch;
   font-size: 18px;
-  color: #505c53;
+  color: #374d41;
 }
 .previewtiles {
   background: url("/pieces.png") left center / contain no-repeat;
@@ -135,6 +159,15 @@ body{margin:0;background:#f4f2e9}
   margin-top: 32px;
   max-width: 460px;
   transform: rotate(-4deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .briefready main.body { animation: screen-in 160ms ease-out }
+  .intake .previewtiles { animation: settle-puzzle 480ms cubic-bezier(.2,.8,.3,1) }
+}
+@keyframes screen-in { from { opacity:.72 } }
+@keyframes settle-puzzle {
+  from { opacity: 0; transform: translateY(-12px) rotate(-7deg) }
+  75% { opacity: 1; transform: translateY(2px) rotate(-3.5deg) }
 }
 body {
   background: radial-gradient(#7462381c .85px, transparent 1px) 0 0 / 18px 18px, #f7f5eb;
@@ -212,18 +245,64 @@ body {
 .briefready .submit:active { transform: translateY(2px); box-shadow: 0 2px #13291f }
 .briefready .accent { color: #bb431e }
 .briefready .piece:hover { outline: 2px solid #526d54; outline-offset: 1px }
-.briefready .board { gap: 12px; padding: 16px }
+.briefready .board { gap: 10px; padding: 0; background: transparent }
+.reviewheading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding-bottom:24px;
+  border-bottom:1px solid #d7d4c9;
+}
+.briefready :is(.reviewheading,.briefheading) h1 {
+  font-size:clamp(34px,4vw,48px);
+  letter-spacing:-.055em;
+}
+.reviewheading p,.briefheading p { color:#556359 }
+.briefready .boardlabel { margin:0 0 14px; font-size:13px }
+.briefready .boardlabel h2,.briefready .side > h2 {
+  font-size:19px;
+  letter-spacing:-.55px;
+}
+.boardlabel progress {
+  flex:1;
+  min-width:28px;
+  max-width:120px;
+  height:7px;
+  border:none;
+  border-radius:8px;
+  overflow:hidden;
+  accent-color:#427456;
+}
+.boardlabel progress::-webkit-progress-bar { background:#dedfd1 }
+.boardlabel progress::-webkit-progress-value { background:#427456 }
+.briefready .piece .mono { font:650 11px/1.4 system-ui,sans-serif; letter-spacing:.08em }
+.briefready .side .answer { display:block; background:#fafaf6; border-radius:8px; padding:12px; min-height:76px }
+.side .reviewtools details { border-block:1px solid #e3e1d7; margin-bottom:16px; font-size:14px }
+.side details[open] { padding-bottom:14px }
+.briefready .side .reviewtools { margin-bottom:0 }
+.briefready .side .tag { font:650 12px/1.5 system-ui,sans-serif; letter-spacing:.06em }
+.briefready .questions summary { color:#254b39; padding-block: 14px }
+.questionList summary span { float:right; color:#59665e; font:500 14px/1.6 system-ui,sans-serif }
+.questionList .actions { padding-top:12px; border-top:1px solid #e3e1d7 }
+.questionList [role=status] { color:#356247; font-size:14px }
+.briefready .checklist h2 { font-size:22px; letter-spacing:-.6px }
+.intake #request::placeholder { color: #546559; opacity: 1 }
+.briefready .intake .count { font-variant-numeric:tabular-nums; font-size:13px; color:#45584c }
+.briefready .intake .disclosure { border-top:1px solid #deded2; padding-top:14px; font-size:14px; color:#394f42 }
+.intake form .flex { flex-wrap:wrap; gap:8px }
+.briefready .nav button:enabled:hover { color:#a23917 }
 @media(max-width:760px) {
   .briefready header { justify-content: center }
   .briefready .nav { justify-content: space-between; width: 100% }
   .briefready .nav button { font-size: 12px; gap: 4px }
-  .previewtiles { width: 205px; margin: 12px auto 20px }
+  .previewtiles { width: 180px; margin: 8px auto 12px }
   .intake section { text-align: center }
   .intake .intro { margin-inline: auto }
   .briefready .intake h1 { font-size: 38px }
   .intake .mono { font-size: 10px }
   .intake .link { padding: 7px }
-  .intake form .flex { flex-wrap: wrap }
   .briefready .footer { justify-content: center }
 }
 .intake .paper textarea {
@@ -238,19 +317,279 @@ body {
   line-height: 1.65;
 }
 .count { text-align: right; font-size: 12px; color: #59665e }
-.briefready .question { border-radius: 12px }
 .briefready .piece { padding: 16px; border-radius: 9px }
 .briefready .dots { flex-wrap: wrap }
 .briefready .nav button { min-height: 40px }
 @media(max-width:760px) {
   .intake .intro { font-size:16px; margin-top:12px }
-  .intake .paper textarea { min-height:190px }
+  .briefready .intake .paper textarea { min-height:148px; margin-block:10px 4px }
   .briefready .nav { gap:12px }
   .briefready .answer { font-size:16px }
 }
 .briefready .reviewtools { margin: 18px 0; overflow-wrap: anywhere }
 .briefready .reviewtools summary { cursor: pointer; font-weight: 600 }
 .briefready .reviewtools label { display: block; margin: 12px 0 }
-.briefready .reviewtools fieldset { min-width: 0; margin: 16px 0; padding: 14px; border: 1px solid currentColor }
-.briefready .reviewtools pre { white-space: pre-wrap; margin: 16px 0 }
-.briefready .reviewtools [role=alert] { display:block; padding:10px; background:#f6d66c; color:#253e34 }
+.briefready .reviewtools [role=alert], .intake .feedback:not(:empty) {
+  display: block;
+  margin: 12px 0;
+  padding: 12px;
+  border-left: 4px solid #ac3f22;
+  background: #ffeadc;
+  color: #782e19;
+}
+.intake:has(.submit:disabled) .feedback:not(:empty),
+.reviewtools .accepted {
+  color: #204833;
+  background: #e4efde;
+  border-left: 4px solid #357050;
+}
+.intake .outline { width: 100%; margin-top: 18px }
+.briefready .primary:disabled { background: #55685e; border-color: #55685e }
+.briefready :is(summary,input,.side):focus-visible {
+  outline: 3px solid #995021;
+  outline-offset: 3px;
+}
+.reviewtools summary { padding-block: 10px }
+.reviewtools input { accent-color: #21513b; width: 18px; height: 18px; flex: none }
+.reviewtools .fork { min-width: 0; margin: 12px 0; padding: 0; border: 0 }
+.fork legend { font-weight: 700; font-size: 16px; padding: 0 }
+.briefready .fork .hint { margin-top: 2px }
+.forkOption input { accent-color: #885700 }
+.fork { container-type: inline-size }
+.questionTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.questionTitle h2 { flex: 1 1 200px }
+.questionTitle [role=status]:not(:empty) { flex-basis: 100%; font-size: 13px }
+.forkOption {
+  background: #fffefa;
+  border: 1px solid #adb4a5;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+}
+.forkOption small {
+  align-self: flex-start;
+  margin: 0 12px 10px;
+  padding: 2px 7px;
+  background: #f7dc85;
+  color: #593e0d;
+  font-weight: 650;
+  border-radius: 5px;
+}
+.side .reviewtools .forkOption details { margin: 0 12px; border-color: #d9bd72; border-bottom: 0; font-size: 13px }
+.forkOption summary { color:#694309; text-decoration:underline; text-underline-offset:3px }
+.forkOption ul { margin: 0; padding-left: 16px }
+.forkOption li + li { margin-top: 5px }
+.compareReply { border-left: 3px solid #b98924; padding-left: 10px }
+@media (prefers-reduced-motion: no-preference) {
+  .forkOption { transition: background-color .16s, border-color .16s }
+  .forkOption small, .evidence.accepted { animation: review-in .2s ease-out }
+}
+@keyframes review-in { from { opacity:.45; transform:translateY(4px) } }
+.fork .options {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.briefready .options label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  flex: 1;
+  cursor: pointer;
+}
+.briefready .options label { margin: 0; font-size: 14px }
+.options span span { display: block; margin-top: 6px; color: #46544b }
+.forkOption:hover { border-color:#906324 }
+.briefready .forkOption:has(input:checked) {
+  background: #fff4d5;
+  border-color: #a56c0b;
+  box-shadow: inset 0 0 0 1px #a56c0b;
+}
+.reviewtools .evidence { padding: 14px; background-color: #f1efe4; border-radius:10px }
+.reviewtools .evidence.accepted { background-color: #e4efde; border-left:4px solid #32704b }
+.evidence.accepted h3::before { content:"✓ " / ""; color:#24553c }
+.evidence p { margin-block: 12px; white-space: pre-wrap }
+.briefready .questions { margin: 0 }
+.briefready .questionList {
+  background: #fffefa;
+  padding: 4px 16px 16px;
+  border: 1px solid #d4d7c8;
+  border-radius: 12px;
+}
+.briefready .checklist { margin: 36px 0 0 }
+.checklistHeading span, .checklist p { font-size:14px; color:#495f52 }
+.checklistBody { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-block:18px }
+.briefready .checklist label { display:flex; align-items:baseline; gap:10px; cursor:pointer; margin:0; padding:11px 0 }
+.checklist label + label { border-top:1px solid #e3e1d7 }
+.checklist label small { display:block; font-weight:650; color:#44624c }
+.briefready .checklist input { width:17px; height:17px; margin:0; align-self:flex-start; margin-top:3px }
+.listPreview { background:#f2f4eb; padding:16px 18px; border-radius:8px; min-width:0 }
+.listPreview h3 { font-size:14px }
+.listPreview ul { margin:4px 0 0; padding:0; list-style:none }
+.listPreview li { display:flex; gap:10px; padding-block:9px; white-space:pre-wrap }
+.listPreview li + li { border-top:1px solid #d9dfcf }
+.listPreview li::before {
+  content:"";
+  flex:none;
+  width:13px;
+  height:13px;
+  margin-top:4px;
+  border:1.5px solid #55715e;
+  border-radius:4px;
+  background:#fffefa;
+}
+.briefready .listPreview p { margin-top:8px }
+.checklist .exportActions { border-top:1px solid #e3e1d7; padding-top:16px; margin-top:16px }
+@media(max-width:760px) {
+  .checklistBody { grid-template-columns:1fr; gap:10px }
+  .briefProgress progress { width:72px }
+  .briefModes, .exportActions button { flex:1 1 100% }
+  .briefModes button { flex:1; padding-inline:6px }
+}
+@media (max-width: 600px) {
+  .briefready .checklist::before { inset: -6px 4px 4px -4px; transform: rotate(-1deg) }
+  .briefready .checklist label { margin: 0; padding-block: 10px }
+}
+.questions .answer { display: block; min-height: 58px; background: white }
+.briefready .piece.resolved.selected { outline: 3px solid #24553c }
+.briefready .piece:has(.mono):focus-visible { outline: 3px solid #8c381b }
+.briefready .question .tag { font-size: 12px; color: #73520b }
+.briefready .side { scroll-margin-top: 16px }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.filters button, .intake select {
+  background: #fffefa;
+  border: 1px solid #bfc5b6;
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #203d32;
+  font: 600 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+.filters button[aria-pressed=true] { background: #253e34; color: white }
+.filters button:not([aria-pressed=true]) { background:transparent; border-color:transparent }
+.filters button:not([aria-pressed=true]):hover { background:#fffefa; border-color:#879986 }
+.filters b {
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 5px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: #e9eee5;
+  color: #294a38;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.filters button:hover { border-color: #47725b }
+.filters [aria-pressed=true] b { background: #f6d66c }
+.intake select {
+  min-height:44px;
+  max-width:100%;
+  background:#fff0ba;
+  border-color:#bf9235;
+  color:#49350e;
+}
+.intake select:enabled:hover { background:#ffe599; border-color:#956716 }
+@media (max-width:380px) {
+  .intake select { width:100% }
+}
+.intake select:focus-visible { outline: 2px solid #47725b; outline-offset: 3px }
+.intake .count strong { color: #993817 }
+.intake progress { accent-color: #24553c; margin-top: 12px }
+.draftPreview {
+  overflow-wrap:anywhere;
+  max-width: 74ch;
+  margin-inline: auto;
+  white-space: pre-wrap;
+  padding: 8px 2%;
+  font: 17px/1.65 Georgia, serif;
+}
+.draftPreview div { min-height: 1em }
+.draftPreview div:first-child { font:bold clamp(23px,3vw,32px)/1.2 Georgia,serif; letter-spacing:-.6px }
+.draftPreview div:nth-child(2) { margin-top:5px; font:14px/1.6 system-ui,sans-serif; color:#556359 }
+.briefready .draftPreview h2 {
+  border-bottom: 1px solid #dfe3d6;
+  padding-bottom: 7px;
+  font: 700 18px/1.4 system-ui,sans-serif;
+  letter-spacing: -.4px;
+}
+.briefready .draftPreview mark { padding: 1px 4px; border-radius: 3px; background:#ffe9a7; box-shadow:none }
+.backToBoard { color: #254c3c; text-underline-offset: 4px }
+.queue, .exportActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.queue { margin: 14px 0; border-top: 1px solid #dddace; padding-top: 8px }
+.queue button:disabled { opacity: .55; text-decoration: none }
+@media(max-width:760px) {
+  .side .queue {
+    position:sticky;
+    bottom:0;
+    background:#fffefa;
+    padding:4px 0 max(4px,env(safe-area-inset-bottom));
+    margin-bottom:0;
+    gap:4px;
+    box-shadow:0 -6px 12px #fffefa;
+  }
+  .side .queue button { min-height:44px }
+  .side .queue button:last-child:not(:first-child):enabled {
+    padding-inline:10px;
+    background:#253e34;
+    color:white;
+    border-radius:8px;
+    text-decoration:none;
+  }
+  .side :is(input, textarea, button, summary) { scroll-margin-bottom:110px }
+  .side .queue button { scroll-margin-bottom:0 }
+}
+@media(min-width:761px) {
+  .queue:not(:has(button:nth-child(2))) { display:none }
+}
+.briefready .resetProject { display: block; margin: 24px auto 0 }
+@media print {
+  .checklistBody { display:block }
+  .checklistHeading span, .listPreview h3 { display:none }
+  body:has(.document) { background: white }
+  .briefready:has(.document) :is(header,footer,.briefheading,.actions,.resetProject,textarea,.document > .flex,.rule,.checklist label,.checklist p,.exportActions) { display: none }
+  .briefready .draftPreview { display: block }
+  .briefready .document::before, .briefready .document::after { content: none }
+  .briefready .document, .briefready .checklist, .briefready .body {
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background: white;
+  }
+}
+@media(min-width: 761px) {
+  .briefready .layout { grid-template-rows: auto 1fr }
+  .questionList { grid-column: 1; grid-row: 2 }
+  .backToBoard { display: none }
+  .briefready .side {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    position: sticky;
+    top: 16px;
+  }
+}
+@media (min-width:761px) and (max-width:1000px), (max-width:440px) {
+  .briefready .board { grid-template-columns:1fr }
+  .briefready .board { gap: 9px }
+  .briefready .piece { padding: 10px }
+  .briefready .actions > button { width: 100% }
+}
+@container (max-width: 345px) {
+  .fork .options { grid-template-columns: 1fr }
+}

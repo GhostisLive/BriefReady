@@ -1,4 +1,85 @@
 import { test, expect } from "@playwright/test";
+
+test("a time-only reply stays in the brief and out of deliverables", async ({page}) => {
+  await page.setViewportSize({width:375,height:640});
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Clinic website");
+  await page.getByText("Find the missing pieces").click();
+  await page.getByLabel("Client answer").fill("9am");
+  await page.getByText("Review client answer").click();
+  await page.getByRole("checkbox").check();
+  await page.getByText("Accept reviewed reply").click();
+  await page.getByText("Next open").click();
+  await expect(page.locator("#inspector")).toBeFocused();
+  await expect(page.locator("#inspector")).toHaveAccessibleName("Launch date");
+  await page.getByText("Open project brief").click();
+  await expect(page.locator("#brief")).toHaveValue(/Appointment booking — 9am/);
+  await expect(page.locator(".checklist")).not.toContainText("9am");
+});
+
+test("short mobile review returns keyboard focus to the originating decision", async ({page}) => {
+  await page.setViewportSize({width:375,height:420});
+  await page.goto("/?demo=1");
+  const budget = page.getByRole("button",{name:/06 \/.*Budget/});
+  await budget.press("Enter");
+  const inspector = page.getByRole("complementary",{name:"Budget"});
+  await expect(inspector).toBeFocused();
+  await expect(inspector.locator("mark")).toHaveCount(0);
+  await page.getByRole("button",{name:"Back to decision"}).press("Enter");
+  await expect(budget).toBeFocused();
+  const deadline = page.getByRole("button",{name:/04 \/.*Deadline/});
+  await deadline.press("Space");
+  await expect(page.getByRole("complementary",{name:"Deadline"})).toBeFocused();
+  await expect(page.locator("#inspector mark")).toHaveText("soon");
+});
+
+test("review and brief reflow at a viewport equivalent to 200% zoom", async ({page}) => {
+  // Browser zoom halves the available CSS viewport dimensions at 200%.
+  await page.setViewportSize({width:640,height:400});
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  await page.goto("/");
+  await expect(page.getByLabel("Offline example")).toBeVisible();
+  expect(await noOverflow()).toBe(true);
+  await page.getByLabel("Offline example").selectOption("Clinic website");
+  await page.getByText("Find the missing pieces").click();
+  await expect(page.getByRole("radio",{name:/Reserve a slot/})).toBeVisible();
+  expect(await noOverflow()).toBe(true);
+  await page.getByText("Open project brief").click();
+  await expect(page.getByRole("button",{name:/Copy brief/})).toBeVisible();
+  expect(await noOverflow()).toBe(true);
+});
+
+test("scope impact stays in the selected card and copy uses the original question", async ({page,context}) => {
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Clinic website");
+  await page.getByText("Find the missing pieces").click();
+  const selected = page.locator(".forkOption:has(input:checked)");
+  await expect(page.getByText("Tentative",{exact:true})).toHaveCount(0);
+  await page.getByRole("radio",{name:/Reserve a slot/}).check();
+  await expect(selected.getByText("Tentative")).toBeVisible();
+  await expect(selected.locator("ul")).toBeHidden();
+  await selected.getByText("Scope impact").click();
+  await expect(selected.locator("ul")).toContainText("overlapping bookings");
+  await page.getByText("Copy question",{exact:true}).click();
+  await expect(page.getByText("Question copied.")).toBeVisible();
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe("What happens after a patient chooses a time?");
+  await page.getByRole("radio",{name:/Request a time/}).check();
+  await expect(selected).toContainText("delayed confirmations");
+  await page.getByLabel("Something else").check();
+  await expect(selected.getByText("Tentative")).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(1);
+  await page.getByLabel("Client answer").fill("Walk-in queue");
+  await page.getByLabel("Not decided").check();
+  await expect(page.getByLabel("Client answer")).toHaveValue("Walk-in queue");
+  await expect(page.getByText("Scope impact")).toHaveCount(0);
+  await page.getByRole("radio",{name:/Request a time/}).check();
+  await page.getByLabel("Client answer").fill("Reserve a slot immediately.");
+  await page.getByText("Review client answer").click();
+  await expect(page.locator(".compareReply")).toContainText("other option");
+  await page.getByText("Open project brief").click();
+  await expect(page.locator("#brief")).not.toHaveValue(/Walk-in queue|Request a time|Reserve a slot/);
+});
 test("live Groq returns validated evidence for a synthetic request", async ({request})=>{
   test.skip(process.env.TEST_LIVE_GROQ!=="1","Opt in for a real provider call");
   test.setTimeout(45000);
@@ -40,7 +121,7 @@ test("demo answers preserve source evidence, update exports and reopen on mobile
   const brief = page.getByLabel("BAKERY WEBSITE");
   await expect(brief).toHaveValue(/Deadline — March 12/);
   await brief.fill("Edited brief");
-  await page.getByRole("button",{name:"Assembly",exact:true}).click();
+  await page.getByRole("button",{name:"Review",exact:true}).click();
   await page.getByRole("button",{name:"Reopen this decision"}).click();
   await expect(page.locator("footer")).toContainText("5 OPEN DECISIONS");
   await expect(page.locator("mark")).toHaveText("soon");
@@ -48,10 +129,10 @@ test("demo answers preserve source evidence, update exports and reopen on mobile
   await page.getByRole("button",{name:"Brief",exact:true}).click();
   await expect(brief).toHaveValue("Edited brief");
   page.once("dialog",dialog=>dialog.dismiss());
-  await page.getByRole("button",{name:"Regenerate"}).click();
+  await page.getByRole("button",{name:"Rebuild from review"}).click();
   await expect(brief).toHaveValue("Edited brief");
   page.once("dialog",dialog=>dialog.accept());
-  await page.getByRole("button",{name:"Regenerate"}).click();
+  await page.getByRole("button",{name:"Rebuild from review"}).click();
   await expect(brief).toHaveValue(/Deadline — To be confirmed/);
 });
 
@@ -63,39 +144,43 @@ test("desktop assembly matches the approved geometry and selection states", asyn
   const boardBox = (await board.boundingBox())!;
   const inspectorBox = (await inspector.boundingBox())!;
   expect(inspectorBox.x - boardBox.x - boardBox.width).toBeCloseTo(18, 1);
-  expect(boardBox.width / inspectorBox.width).toBeCloseTo(1.12 / 0.88, 2);
+  expect(boardBox.width / inspectorBox.width).toBeCloseTo(1, 2);
   await expect(board.locator(".piece")).toHaveCount(8);
   await expect(board.locator(".selected")).toHaveCSS("background-color","rgb(246, 214, 108)");
-  await expect(board.locator(".wide")).toHaveCSS("min-height","110px");
-  await expect(board.locator(".last")).toHaveCSS("min-height","75px");
+  const widths = await board.locator(".piece").evaluateAll(cards => cards.map(card => card.clientWidth));
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   await expect(inspector.locator(".quote")).toHaveCSS("font-family",/Georgia/);
   await page.setViewportSize({width:520,height:900});
   const mobileBoard = (await board.boundingBox())!;
   expect((await inspector.boundingBox())!.y).toBeGreaterThan(mobileBoard.y + mobileBoard.height);
   const pieces = board.locator(".piece");
-  expect((await pieces.nth(1).boundingBox())!.y).toBe((await pieces.nth(2).boundingBox())!.y);
+  expect((await pieces.nth(0).boundingBox())!.y).toBe((await pieces.nth(1).boundingBox())!.y);
 });
 
 test("live intake renders the validated response for its own request", async ({page}) => {
   const source = "Provide a map.";
+  const request = source + " This is supporting context.".repeat(16);
   await page.route("**/api/analyse", route => {
-    expect(route.request().postDataJSON()).toEqual({text:source});
+    expect(route.request().postDataJSON()).toEqual({text:request});
     return route.fulfill({json:{findings:[{
       id:"map",topic:"Venue map",category:"deliverable",status:"confirmed",statement:source,
       evidence:[{sourceId:"request",quote:source,start:0,end:source.length}],questionId:null,conflict:false,
     }],questions:[]}});
   });
   await page.goto("/");
-  await page.getByLabel("01 / CLIENT REQUEST").fill(source);
+  await page.getByLabel("01 / CLIENT REQUEST").fill(request);
   await page.getByRole("button",{name:"Find the missing pieces"}).click();
   await expect(page.locator(".piece")).toHaveCount(1);
-  await expect(page.locator("mark")).toHaveText(source);
+  await expect(page.locator(".excerpt mark")).toHaveText(source);
+  await expect(page.locator(".fullRequest .quote")).toBeHidden();
+  await page.getByText("Read full request").click();
+  await expect(page.locator(".fullRequest .quote")).toContainText(request);
   await expect(page.getByRole("button",{name:"Copy open questions"})).toBeDisabled();
   await page.getByRole("button",{name:"Open project brief"}).click();
   await expect(page.getByLabel("CLIENT PROJECT")).toHaveValue(/Venue map/);
   await expect(page.getByText("Copy checklist")).toBeDisabled();
   await page.getByRole("checkbox").press("Space");
-  await expect(page.locator("pre")).toHaveText("- [ ] Provide a map.");
+  await expect(page.locator(".listPreview li")).toHaveText("Provide a map.");
 });
 
 test("fork choices stay private and contradictory replies need review", async ({page}) => {
@@ -111,7 +196,7 @@ test("fork choices stay private and contradictory replies need review", async ({
   await page.getByRole("button",{name:"Find the missing pieces"}).click();
   await expect(page.locator("input:checked")).toHaveCount(0);
   await page.getByLabel("Something else").check();
-  await page.getByLabel("Your interpretation").fill("Tentative branch");
+  await expect(page.getByLabel("Your interpretation")).toHaveCount(0);
   await page.getByText("Edit client questions").click();
   await page.getByLabel(/Blocker/).fill("Which booking steps?");
   await page.getByLabel("Client answer").fill("Remove booking.");
@@ -121,8 +206,8 @@ test("fork choices stay private and contradictory replies need review", async ({
   await page.getByText("Open project brief").click();
   const brief = page.getByLabel("CLIENT PROJECT");
   await expect(brief).toHaveValue(/Which booking steps/);
-  await expect(brief).not.toHaveValue(/Remove booking|Tentative branch|Live calendar|Staff review/);
-  await page.getByRole("button",{name:"Assembly",exact:true}).click();
+  await expect(brief).not.toHaveValue(/Remove booking|Something else|Live calendar|Staff review/);
+  await page.getByRole("button",{name:"Review",exact:true}).click();
   await page.getByRole("checkbox").check();
   await page.getByText("Accept reviewed reply").click();
   await page.getByText("Open project brief").click();
@@ -134,7 +219,7 @@ test("fork choices stay private and contradictory replies need review", async ({
 test("editing a confirmed finding preserves evidence and removes checklist eligibility", async ({page}) => {
   await page.goto("/?demo=1");
   await page.locator(".piece").first().click();
-  await page.getByText("Edit finding").click();
+  await page.getByText("Edit explanation").click();
   await page.getByLabel("Finding wording").fill("New shop");
   await page.getByText("Save as unresolved").click();
   await expect(page.locator("mark")).toHaveText("new website for our bakery");

@@ -1,13 +1,118 @@
 import { expect, test } from "@playwright/test";
 
+test("recovery keeps the request through timeout, throttling and malformed output", async ({page}) => {
+  await page.route("**/api/analyse", async route => {
+    const status = results.shift();
+    if (!status) return route.fulfill({body:"invalid response"});
+    return route.fulfill({status,json:{error:status === 504 ? "Analysis timed out." : "Retry in a minute."}});
+  });
+  const results = [504,429];
+  await page.goto("/");
+  const source = "Build a modern website quickly.";
+  await page.locator("#request").fill(source);
+  await page.getByText("Find the missing pieces").click();
+  for (const message of ["Analysis timed out.", "Retry in a minute."]) {
+    await expect(page.getByRole("status")).toHaveText(message);
+    await expect(page.locator("#request")).toHaveValue(source);
+    await page.getByText("Retry analysis").click();
+  }
+  await expect(page.getByRole("status")).toContainText("unreadable");
+  await page.getByText("Draft manually").click();
+  await expect(page.locator("#brief")).toHaveValue(/modern website/);
+});
+
+test("review navigation, combined export, print and reset", async ({page,context}) => {
+  await context.grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Online shop");
+  await page.getByText("Find the missing pieces").click();
+  await page.getByText("Next open").click();
+  await expect(page.getByRole("heading",{name:/When should/})).toBeVisible();
+  await page.getByText("Previous open").click();
+  await page.getByRole("radio",{name:/Hold stock/}).check();
+  await page.getByText("Open project brief").click();
+  await page.getByRole("checkbox").check();
+  await page.getByText("Copy everything").click();
+  await expect(page.getByText("All sections copied",{exact:true})).toBeVisible();
+  const text = await page.evaluate(()=>navigator.clipboard.readText());
+  expect(text).toContain("- [ ] Create a shop");
+  expect(text).toContain("Questions for the client");
+  expect(text).not.toContain("Hold stock");
+  await page.emulateMedia({media:"print"});
+  await expect(page.getByRole("article")).toBeVisible();
+  await page.emulateMedia({media:"screen"});
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByText("Start new project").click();
+  await expect(page.locator("#request")).toHaveValue("");
+  await expect(page.getByRole("button",{name:"Review",exact:true})).toBeDisabled();
+});
+
+test("screen transitions respect motion preferences", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.goto("/?demo=1");
+  const main = page.getByRole("main");
+  await page.getByText("Open project brief").click();
+  await expect(main).toHaveCSS("animation-name","screen-in");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.getByRole("button",{name:"Review",exact:true}).click();
+  await expect(main).toHaveCSS("animation-name","none");
+  await page.getByRole("button",{name:"Request",exact:true}).click();
+  await expect(main).toHaveCSS("animation-name","none");
+  await expect(page.locator(".previewtiles")).toHaveCSS("animation-name","none");
+});
+
+test("offline clinic review preserves edits, evidence and preview on a narrow phone", async ({page}) => {
+  await page.setViewportSize({width:320,height:680});
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Clinic website");
+  await page.getByRole("button",{name:/Find the missing/}).click();
+  await page.getByRole("button",{name:/Compare meanings/}).click();
+  await expect(page.getByRole("radio")).toHaveCount(4);
+  await page.getByLabel("Client answer").fill("Please call first.");
+  await page.getByText("Edit explanation").click();
+  await page.getByLabel("Finding wording").fill("Draft booking");
+  await page.getByRole("button",{name:/^Missing/}).click();
+  await expect(page.locator("mark")).toHaveCount(0);
+  await page.getByRole("button",{name:/^Unclear/}).click();
+  await expect(page.locator("mark")).toHaveText("Let patients book appointments.");
+  await expect(page.getByLabel("Client answer")).toHaveValue("Please call first.");
+  await page.getByText("Edit explanation").click();
+  await expect(page.getByLabel("Finding wording")).toHaveValue("Draft booking");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByText("Open project brief").click();
+  await page.locator("#brief").fill("To be confirmed\n<em>Edited</em>");
+  await page.getByRole("button",{name:"Preview"}).click();
+  await expect(page.locator("mark")).toHaveText("To be confirmed");
+  await expect(page.getByRole("article")).toContainText("<em>Edited</em>");
+  await page.getByText("Edit brief").click();
+  await expect(page.locator("#brief")).toHaveValue("To be confirmed\n<em>Edited</em>");
+  await page.getByRole("button",{name:/Review \d+ open decision/}).click();
+  await expect(page.locator("#inspector")).toBeVisible();
+  await page.getByText("Open project brief").click();
+  await expect(page.locator("#brief")).toHaveValue("To be confirmed\n<em>Edited</em>");
+});
+
+test("empty input, near limit and shop example recovery", async ({page}) => {
+  await page.goto("/");
+  const input = page.locator("#request");
+  await page.getByText("Find the missing pieces").click();
+  await expect(input).toBeFocused();
+  await input.fill("x".repeat(9999));
+  await expect(page.locator("#count")).toContainText("1 character left");
+  await page.getByLabel("Offline example").selectOption("Online shop");
+  await input.fill("Edited shop");
+  await page.getByText("Use live analysis").click();
+  await expect(input).toHaveValue("Edited shop");
+});
+
 test("new sessions start on Request and sample output requires the exact sample", async ({page}) => {
   await page.goto("/");
   await expect(page.getByRole("heading", {level:1})).toHaveText(/Every project\s*has missing\s*pieces\./);
-  await page.getByRole("button", {name:"Use example"}).click();
+  await page.getByLabel("Offline example").selectOption("Bakery website");
   await page.getByLabel("01 / CLIENT REQUEST").fill("A different request");
   await page.getByRole("button", {name:"Find the missing pieces"}).click();
   await expect(page.getByRole("status")).toContainText("Use the sample for this preview.");
-  await expect(page.getByRole("button", {name:"Assembly",exact:true})).toBeDisabled();
+  await expect(page.getByRole("button", {name:"Review",exact:true})).toBeDisabled();
 });
 
 test("live failures preserve the request", async ({page}) => {

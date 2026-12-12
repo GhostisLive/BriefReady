@@ -10,106 +10,218 @@ function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
 
     return <Fragment key={span.start}>{before}<mark className="active">{span.quote}</mark></Fragment>;
   });
-  return <p className="quote">“{fragments}{project.source.slice(spans.at(-1)?.end ?? 0)}”</p>;
+  const full = <p className="quote">“{fragments}{project.source.slice(spans.at(-1)?.end ?? 0)}”</p>;
+  if (project.source.length <= 360) return full;
+  return <>
+    {spans.length ? <p className="quote excerpt">{spans.map(span =>
+      <mark className="active" key={span.start}>{span.quote}</mark>)}</p> : <p className="hint">No matching quote in the request.</p>}
+    <details className="fullRequest" key={piece.key}><summary>Read full request</summary>{full}</details>
+  </>;
 }
 
 type Update = (key: string, patch: Partial<Piece>) => void;
 
+function impactChecks(wording: string) {
+  if (/stock|inventory/i.test(wording)) {
+    return ["Check how available stock is tracked.", "Test two requests for the last item."];
+  }
+  if (/appointment|booking|slot|preferred time|request a time/i.test(wording)) {
+    return /instant|immediate|live availability|reserve a slot/i.test(wording)
+      ? ["Identify the calendar that supplies live availability.", "Test overlapping bookings and cancelled slots."]
+      : ["Identify who reviews requests and contacts patients or customers.", "Test unavailable times and delayed confirmations."];
+  }
+  return ["Identify who or what this workflow depends on.", "Agree on a success case and a failure case to test."];
+}
+
+function ForkQuestion({text}: {text: string}) {
+  const [result, setResult] = useState<"ready" | "copied" | "manual">("ready");
+  async function copyQuestion() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setResult("copied");
+    } catch {
+      setResult("manual");
+    }
+  }
+  return <div className="questionTitle">
+    <h2>{text}</h2>
+    <button type="button" className="link" onClick={copyQuestion}>Copy question</button>
+    <span role="status">{result === "copied" ? "Question copied." : result === "manual" ? "Select the question above to copy manually." : ""}</span>
+  </div>;
+}
+
 function Inspector({ piece, update }: { piece: Piece; update: Update }) {
   const {key, fork, reply} = piece;
-  const [value, setValue] = useState("");
+  const value = piece.answerDraft ?? "";
   const [ack, setAck] = useState(false);
   const conflict = piece.conflict || (reply && (piece.evidence.some(e => /\b(no|not|only|must|never|without|exclude|omit|disable|add|include|enable)\b|\d/i.test(e.quote)) || !!piece.deliverable || !!fork ||
     /\b(no|never|instead|exclude|omit|without|cancel|remove|not)\b/i.test(reply.text)));
   const question = piece.question || "What should change about " + piece.name + "?";
+  const choice = piece.selection;
+  const alternative = choice === "A" || choice === "B";
+  const meaning = choice === "A" ? fork?.first : choice === "B" ? fork?.second : undefined;
+  const implication = choice === "A" ? fork?.firstImplication : choice === "B" ? fork?.secondImplication : undefined;
+  const other = choice === "A" ? fork?.second : fork?.first;
   return <div className="reviewtools">
-    <details><summary>Edit finding</summary>
+    <details><summary>Edit explanation</summary>
+      <p className="hint">Saving keeps the original quote and reopens this decision for review.</p>
       <form onSubmit={e => {
         e.preventDefault();
         const edit = String(new FormData(e.currentTarget).get("finding")).trim();
         setAck(false);
         if (edit && edit !== (piece.edit ?? piece.why)) update(key, {
-          edit, type:"unclear", question, reviewed:false,
+          edit, findingDraft:undefined, type:"unclear", question, reviewed:false,
           reply:reply && {...reply, reviewed:false},
         });
+        if (edit) e.currentTarget.closest("details")?.removeAttribute("open");
       }}>
-        <textarea className="answer" aria-label="Finding wording" name="finding" defaultValue={piece.edit ?? piece.why} required/>
+        <textarea className="answer" aria-label="Finding wording" name="finding" value={piece.findingDraft ?? piece.edit ?? piece.why} onChange={e => update(key,{findingDraft:e.target.value})} required/>
         <button className="outline">Save as unresolved</button>
       </form>
     </details>
-    {fork && <fieldset>
-      <legend>Scope Fork · tentative only</legend>
-      <p><b>A · {fork.first}</b><br/>{fork.firstImplication}</p>
-      <p><b>B · {fork.second}</b><br/>{fork.secondImplication}</p>
-      {["A","B","Something else","Not decided"].map(option =>
-        <label key={option}><input type="radio" name="fork" checked={piece.selection === option} onChange={() => update(key,{selection:option})}/> {option}</label>)}
-      {piece.selection === "Something else" && <textarea aria-label="Your interpretation" className="answer" value={piece.interpretation ?? ""} onChange={e => update(key,{interpretation:e.target.value})}/>}
+    {fork && !reply && <fieldset className="fork">
+      <legend>Compare possible meanings</legend>
+      <p className="hint">Your choice is private. Only a reviewed client reply enters the brief.</p>
+      <div className="options">{[
+        {option:"A", title:fork.first, detail:fork.firstImplication},
+        {option:"B", title:fork.second, detail:fork.secondImplication},
+        {option:"Something else"}, {option:"Not decided"}
+      ].map(({option,title,detail}) =>
+        <div key={option} className="forkOption">
+          <label>
+            <input type="radio" name="fork" checked={choice === option} onChange={() => update(key,{selection:option})}/>
+            <span><b>{option}{title && " · " + title}</b>{detail && <span>{detail}</span>}</span>
+          </label>
+          {choice === option && option !== "Not decided" && <>
+            <small>Tentative</small>
+            {meaning && <details>
+              <summary>Scope impact</summary>
+              <ul>{impactChecks(meaning + " " + (implication ?? "")).map(check => <li key={check}>{check}</li>)}</ul>
+            </details>}
+          </>}
+        </div>)}</div>
     </fieldset>}
-    {piece.conflict && !reply && <strong>Conflicting request evidence</strong>}
-    {reply ? <>
-      <h3>{reply.reviewed ? "Reviewed client reply" : "Review evidence"}</h3>
-      <p>{reply.question}</p>
-      <p>Original · {piece.evidence.map(e => e.quote).join(" / ") || "No quoted requirement"}</p>
-      <p>Reply · {reply.text}</p>
-      {conflict && <strong role="alert">Possible conflict with original request. Check both versions.</strong>}
+    {piece.conflict && !reply && <strong role="alert">Conflicting request evidence. Check the highlighted wording before recording a reply.</strong>}
+    {reply ? <div className={reply.reviewed ? "evidence accepted" : "evidence"}>
+      <h3 role="status">{reply.reviewed ? "Reviewed client reply" : "Review evidence"}</h3>
+      {reply.question !== piece.question && <p>{reply.question}</p>}
+      {!reply.reviewed && <p><b>Original request</b><br/>{piece.evidence.map(e => e.quote).join(" / ") || "No quoted requirement"}</p>}
+      {!reply.reviewed && meaning && <p><b>Tentative selection</b><br/>{meaning}</p>}
+      <p><b>Client reply</b><br/>{reply.text}</p>
+      {!reply.reviewed && meaning && <p className="compareReply">
+        {alternative && other && reply.text.toLowerCase().includes(other.toLowerCase())
+          ? "The reply mentions the other option. Check which meaning the client intended."
+          : "Compare the reply with your tentative selection. Only the reviewed client wording will enter the brief."}
+      </p>}
+      {conflict && !reply.reviewed && <strong role="alert">Possible conflict with original request. Check both versions.</strong>}
+      {conflict && reply.reviewed && <p>Conflict check completed.</p>}
       {!reply.reviewed && <>
         {conflict && <label><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)}/> I checked the original and resolved any conflict.</label>}
         <button disabled={!!conflict && !ack} className="primary fullwidth" onClick={() => update(key,{reply:{...reply, reviewed:true}})}>Accept reviewed reply</button>
       </>}
-      <button className="link" onClick={() => {setValue(reply.text); setAck(false); update(key,{reply:undefined, reviewed:false});}}>Reopen this decision</button>
-    </> : <form onSubmit={e => {
+      <button className="link" onClick={() => {setAck(false); update(key,{answerDraft:reply.text, reply:undefined, reviewed:false});}}>Reopen this decision</button>
+    </div> : <form onSubmit={e => {
       e.preventDefault();
-      if (value.trim()) update(key,{type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,text:value,reviewed:false}});
+      if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,text:value,reviewed:false}});
     }}>
-      <textarea className="answer" aria-label="Client answer" placeholder="Enter the client's actual answer…" value={value} onChange={e => setValue(e.target.value)} required/>
+      {fork && <label className="replyLabel" htmlFor="client-answer">Client answer</label>}
+      <textarea id="client-answer" className="answer" aria-label="Client answer" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
       <button className="primary fullwidth" disabled={!value.trim()}>Review client answer</button>
     </form>}
   </div>;
 }
 
-export default function Assembly({ project, answers, selected, select, update, copy, brief, notice }: {
+export default function Assembly({ project, answers, selected: active, select, update, copy, brief, notice }: {
   project: Project; answers: Answers; selected: string; select: (key: string) => void;
   update: Update; copy: () => void; brief: () => void; notice: string;
 }) {
   const { pieces } = project;
+  const [filter, setFilter] = useState("All");
+  const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Compare meanings"];
+  function matches(p: Piece, label: string) {
+    if (label === "All") return true;
+    if (label === "Compare meanings") return !!p.fork && !p.reply?.reviewed;
+    return p.reply?.reviewed ? label === "Reviewed replies" : p.type === label.toLowerCase();
+  }
+  const visible = pieces.filter(p => matches(p,filter));
+  const selected = visible.find(p => p.key === active)?.key ?? visible[0]?.key;
   const index = pieces.findIndex(p => p.key === selected);
   const piece = pieces[index];
   const pending = openQuestions(pieces, answers);
+  const queue = pending.filter(p => visible.includes(p));
+  const position = queue.findIndex(p => p.key === selected);
+  function moveTo(target: Piece) {
+    select(target.key);
+    const inspector = document.getElementById("inspector");
+    const mobile = window.matchMedia("(max-width: 760px)").matches;
+    if (mobile) inspector?.focus({preventScroll:true});
+    inspector?.scrollIntoView({block:mobile ? "start" : "nearest"});
+  }
   const open = pending.length;
   const number = (i: number) => String(i+1).padStart(2,"0");
   return <>
-    <div className="flex"><span className="eyebrow">The brief assembly</span><span className="mono muted">PROJECT / 001</span></div>
-    <h1>What&apos;s missing<br/>from your project<span className="accent">?</span></h1>
-    <p>{project.demo && open === 5 ? "A bakery website. Eight key project decisions. Five still need your client's input." :
-      (project.demo ? "A bakery website. " : "") + pieces.length + " tracked scope items. " + open + " still need your client's input."}</p>
+    <div className="reviewheading">
+      <div>
+        <h1>{project.title}</h1>
+        <p>{open ? `${open} of ${pieces.length} decisions still need clarification.` : "All tracked decisions are covered."}</p>
+      </div>
+      <button className="primary" onClick={brief}>Open project brief →</button>
+    </div>
+    <div className="filters" role="group" aria-label="Filter decisions">
+      {filters.map(label => {
+        const count = pieces.filter(p => matches(p,label)).length;
+        if (!count && filter !== label) return null;
+        return <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
+          {label} <b>{count}</b>
+        </button>;
+      })}
+    </div>
     <div className="layout">
-      <section><div className="flex boardlabel"><span className="eyebrow">Your project structure</span><span className="mono">{pieces.length-open} / {pieces.length}</span></div>
-        <div className="board">{pieces.map((p,i) => {
+      <section id="decision-board" tabIndex={-1}><div className="flex boardlabel"><h2>Project decisions</h2>
+        <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length}/>
+        <span>{pieces.length-open} of {pieces.length}</span></div>
+        {!visible.length && <button className="outline" onClick={() => setFilter("All")}>No matching decisions · Show all</button>}
+        <div className="board">{visible.map(p => {
           const answer = answers[p.key];
           const empty = unanswered(p,answers);
-          const classes = ["piece", i === 0 && p.type === "confirmed" && "wide", i > 0 && i === pieces.length-1 && "last", empty && "empty", answer && "resolved", p.key === selected && "selected"].filter(Boolean).join(" ");
-          return <button key={p.key} className={classes} aria-pressed={p.key === selected} onClick={() => select(p.key)}>
-            <span className="mono">{number(i)} / {answer ? "CLIENT ANSWER" : p.type.toUpperCase()}</span>
-            <strong>{answer ? "✓ " : p.type === "missing" ? "+ " : ""}{p.name}{empty && p.type === "unclear" && " ?"}</strong>
+          const classes = ["piece", !empty && !answer && "confirmed", empty && "empty", empty && p.type, answer && "resolved", p.key === selected && "selected"].filter(Boolean).join(" ");
+          return <button key={p.key} id={"decision-" + pieces.indexOf(p)} className={classes} aria-pressed={p.key === selected} aria-controls="inspector" onClick={() => {
+            moveTo(p);
+          }}>
+            <span className="mono">{number(pieces.indexOf(p))} / {answer ? "REVIEWED CLIENT ANSWER" : p.conflict ? "CONFLICT" : p.reply ? "REVIEW REPLY" : p.type.toUpperCase()}{p.fork && !answer && " · SCOPE FORK"}</span>
+            <strong>{p.name}</strong>
             <small>{answer || p.evidence.map(e => "“"+e.quote+"”").join(" · ") || "Not provided"}</small>
           </button>;
         })}</div>
-        <div className="legend"><span>■ Confirmed</span><span>▧ Unresolved</span><span>■ Client answer</span></div>
       </section>
-      <aside className="side"><div className="eyebrow">Original request</div><SourceQuote project={project} piece={piece}/>
-        <div className="question"><div className="tag">PIECE {number(index)} / {answers[selected] ? "CLIENT ANSWER" : piece.type === "confirmed" ? "CONFIRMED" : "NEEDS CLARIFICATION"}</div>
-          <h2>{piece.question || piece.name}</h2><p className="rationale">{piece.edit ?? piece.why}</p>
+      {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}><h2>Original request</h2><SourceQuote project={project} piece={piece}/>
+        <div className="question"><div className="tag">DECISION {number(index)} / {answers[selected] ? "CLIENT ANSWER" : piece.type === "confirmed" ? "CONFIRMED" : "NEEDS CLARIFICATION"}</div>
+          {piece.fork && piece.question && !piece.reply
+            ? <ForkQuestion key={piece.key + piece.question} text={piece.question}/>
+            : <h2>{piece.question || piece.name}</h2>}
+          {!piece.reply?.reviewed && (piece.edit || !piece.evidence.some(e => e.quote === piece.why)) &&
+            <p className="rationale">{piece.edit ?? piece.why}</p>}
           <Inspector key={selected} piece={piece} update={update}/>
-          <div className="mono provenance">{answers[selected] ? "REVIEWED CLIENT ANSWER" : piece.type === "confirmed" ? "SOURCE-CONFIRMED · ORIGINAL WORDING" : "CLIENT QUESTION · DO NOT ASSUME"}</div>
-        </div><p className="hint muted">Select a piece to inspect the original wording or record a clarification.</p>
-      </aside>
+        </div>
+        <div className="queue">
+          <button type="button" className="link backToBoard" onClick={() => document.getElementById("decision-" + index)?.focus()}>
+            Back to decision
+          </button>
+          {queue.length > 0 && <>
+          <button className="link" disabled={position <= 0} onClick={() => moveTo(queue[position-1])}>Previous open</button>
+          <button className="link" disabled={position === queue.length-1} onClick={() => moveTo(queue[position+1])}>Next open</button>
+          </>}
+        </div>
+      </aside>}
+      <section className="questionList" aria-label="Client questions">
+        {!!open && <details className="reviewtools questions"><summary>Edit client questions <span>{open} open</span></summary>
+          {pending.map(p => <label key={p.key}>{p.preference ? "Preference" : "Blocker"} · {p.name}
+            <textarea className="answer" value={p.question ?? ""} maxLength={500} onChange={e => update(p.key,{question:e.target.value})}
+              onBlur={e => {if (!e.target.value.trim()) update(p.key,{question:"Could you clarify " + p.name + "?"});}}/>
+          </label>)}
+        </details>}
+        <div className="actions flex"><button className="outline" disabled={!open} onClick={copy}>Copy open questions</button><span role="status">{notice}</span></div>
+      </section>
     </div>
-    {!!open && <details className="reviewtools"><summary>Edit client questions · blockers first</summary>
-      {pending.map(p => <label key={p.key}>{p.preference ? "Preference" : "Blocker"} · {p.name}
-        <textarea className="answer" value={p.question} maxLength={500} onChange={e => update(p.key,{question:e.target.value})}
-          onBlur={e => {if (!e.target.value.trim()) update(p.key,{question:"Could you clarify " + p.name + "?"});}}/>
-      </label>)}
-    </details>}
-    <div className="rule"/><div className="actions flex"><button className="outline" disabled={!open} onClick={copy}>Copy open questions</button><span role="status">{notice}</span><button className="primary" onClick={brief}>Open project brief →</button></div>
   </>;
 }
