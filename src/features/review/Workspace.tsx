@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useRef, useState } from "react";
 import Assembly from "./Assembly";
@@ -29,7 +29,7 @@ export default function Workspace({ initialDemo }: { initialDemo: boolean }) {
   async function submit() {
     notify("");
     if (!input.trim()) return notify("Paste a request first.");
-    if (demo && input !== example.source) return notify("Use the sample for this preview. Live analysis is not connected.");
+    if (demo && input !== example.source) return notify("Use the sample for this preview. Choose live analysis for your own request.");
     if (project?.source === input && project.demo === demo) return navigate("Assembly");
     if (project && (manual !== null || Object.keys(answers).length) && !window.confirm("Replace the current project and its recorded answers and brief edits?")) return;
     setBusy(true);
@@ -84,29 +84,31 @@ export default function Workspace({ initialDemo }: { initialDemo: boolean }) {
       <button key={s} aria-current={s === screen ? "page" : undefined} disabled={busy || (!project && s !== "Request")} className={s === screen ? "active" : ""} onClick={() => navigate(s)}>{s}</button>)}</nav></header>
     <main className="body">
     {screen === "Request" && <div className="intake">
-      <section><div className="eyebrow">Before you start building</div><h1>Every project<br/>has missing<br/><span className="accent">pieces.</span></h1>
-        <p className="intro">Find them before they become missed deadlines, unexpected work or difficult conversations.</p>
-        <div className="previewtiles"><div>✓ Project scope</div><div>✓ Deliverables</div><div className="deadline">? Deadline</div><div className="gap">+ Budget</div></div>
+      <section><h1>Every project<br/>has missing<br/><span className="accent">pieces.</span></h1>
+        <p className="intro">Paste a client request to see what is confirmed, what is unclear and what to ask next.</p>
+        <div className="previewtiles" aria-hidden="true"/>
       </section>
       <form className="paper" onSubmit={e => { e.preventDefault(); void submit(); }}>
-        <div className="flex"><label htmlFor="request" className="mono">01 / CLIENT REQUEST</label><span aria-hidden="true">↳</span></div>
+        <div className="flex"><label htmlFor="request" className="mono">01 / CLIENT REQUEST</label><button type="button" disabled={busy} className="link" onClick={() => {setDemo(true); setInput(example.source); notify("");}}>Use example</button></div>
         <textarea id="request" placeholder="Paste your client’s request here…" maxLength={10000} disabled={busy} value={input} onChange={e => setInput(e.target.value)}/>
-        <div className="rule"/><div className="flex"><span className="muted">Sample request</span><button type="button" disabled={busy} className="link" onClick={() => {setDemo(true); setInput(example.source); notify("");}}>Use example</button></div>
-        <div className="disclosure">{demo ? <>Sample preview · <button type="button" className="link" onClick={() => {setDemo(false); setInput(""); notify("");}}>Use live analysis</button></> : "Live analysis sends your request to Groq for GPT-OSS processing."}</div>
+        <div className="count">{input.length.toLocaleString("en-US")} / 10,000</div>
+        <div className="disclosure">{demo ? <>Sample preview · <button type="button" className="link" onClick={() => {setDemo(false); if (input === example.source) setInput(""); notify("");}}>Use live analysis</button></> : "Live analysis sends your request to Groq for GPT-OSS processing."}</div>
         <button className="primary fullwidth submit" disabled={busy}>{busy ? "Analysing request…" : "Find the missing pieces →"}</button>
         <p role="status">{notice}</p>
       </form>
     </div>}
     {screen === "Assembly" && project && <Assembly project={project} answers={answers} selected={selected} select={key => {setSelected(key); notify("");}} record={record} copy={() => copy("questions")} brief={() => navigate("Brief")} notice={notice}/>}
     {screen === "Brief" && project && <>
-      <div className="eyebrow">The project brief / 001</div><h1>A clearer<br/>starting point<span className="accent">.</span></h1>
-      <p>Review and edit your brief before sharing it with the client.</p>
+      <div className="briefheading">
+        <h1>Project brief</h1>
+        <p>Edit the draft below before sharing it with your client.</p>
+      </div>
       <div className="paper document"><div className="flex mono"><label htmlFor="brief">{project.title.toUpperCase()}</label><span>{open.length ? open.length + " OPEN DECISION" + (open.length === 1 ? "" : "S") : "DRAFT"}</span></div>
       <div className="rule"/><textarea id="brief" ref={editor} value={draft} onChange={e => {setManual(e.target.value); notify("");}}/></div>
       <div className="actions flex briefactions"><span role="status">{notice || (stale ? "Answers changed. Regenerate to update your edited draft." : "")}</span>
       <div><button className="outline" onClick={regenerate}>Regenerate</button><button className="primary" onClick={() => copy("brief")}>Copy brief ↗</button></div></div>
     </>}
-    </main><footer className="footer"><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
+    </main><footer className="footer"><span>Refreshing clears this session.</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
       <span className="mono" aria-live="polite">{project ? "DRAFT · " + open.length + " OPEN DECISION" + (open.length === 1 ? "" : "S") : "DRAFT"}</span>
     </footer>
   </div>;

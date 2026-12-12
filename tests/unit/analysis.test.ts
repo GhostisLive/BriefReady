@@ -15,6 +15,17 @@ function provider(findings: ReturnType<typeof explicit>[]) {
   vi.stubGlobal("fetch", async () => Response.json({choices:[{message:{content:JSON.stringify({findings})}}]}));
 }
 
+it("retries an unsupported quote and keeps only verified evidence", async () => {
+  const replies = ["Build a form.", "Add a contact form."];
+  const fetch = vi.fn(async () => Response.json({ choices: [{ message: {
+    content: JSON.stringify({ findings: [explicit(replies.shift()!)] }),
+  } }] }));
+  vi.stubGlobal("fetch", fetch);
+  const draft = await analyse("Add a contact form.");
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(draft.findings[0].evidence[0].quote).toBe("Add a contact form.");
+});
+
 it("keeps both checkout instructions open even if extraction misses the exclusion", async () => {
   provider(["Add checkout.", "Add a map."].map(explicit));
   const draft = await analyse("Add checkout. Exclude checkout. Add a map.");

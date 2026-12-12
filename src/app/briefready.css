@@ -1,20 +1,20 @@
-.briefready{font:12px/1.55 Inter,system-ui,sans-serif;background:#f4f2e9;color:#20221e;border:1px solid #d7d4c9;border-radius:12px;overflow:hidden}
+.briefready{font:15px/1.55 Inter,system-ui,sans-serif;color:#203d32;max-width:1240px;margin:auto;min-height:100svh;display:flex;flex-direction:column}
 .briefready *{box-sizing:border-box}
 .briefready h1,.briefready h2,.briefready h3,.briefready p{margin:0}
 .briefready button,.briefready textarea{font:inherit;color:inherit}
 .briefready button{cursor:pointer}
 .briefready button:focus-visible,.briefready textarea:focus-visible{outline:2px solid #567a5c;outline-offset:3px}
-.briefready header{padding:18px 23px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #d7d4c9}
+.briefready header{padding:24px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #d7d4c9}
 .briefready .brand{font-size:22px;letter-spacing:-1.4px;font-weight:850;display:flex;gap:8px;align-items:center}
 .briefready .brand svg{width:29px;height:29px}
-.briefready .mono{font:10px/1.5 ui-monospace,monospace;letter-spacing:.5px}
-.briefready .muted{color:#77786e}
-.briefready .eyebrow{font-size:10px;letter-spacing:1.8px;color:#77786e;font-weight:700;text-transform:uppercase}
-.briefready .body{padding:24px}
+.briefready .mono{font:12px/1.5 ui-monospace,monospace;letter-spacing:.5px}
+.briefready .muted{color:#59665e}
+.briefready .eyebrow{font-size:13px;letter-spacing:1.8px;color:#59665e;font-weight:700;text-transform:uppercase}
+.briefready .body{padding:44px 5%;flex:1;align-content:center}
 .briefready h1{font-size:clamp(32px,6.7vw,53px);font-weight:700;letter-spacing:-2.6px;line-height:1.04;margin:10px 0}
 .briefready .flex{display:flex;justify-content:space-between;align-items:center;gap:9px}
-.briefready .nav{display:flex;gap:14px}
-.briefready .nav button{background:none;border:0;padding:5px 0;font-size:10px;color:#77786e}
+.briefready .nav{display:flex;gap:24px}
+.briefready .nav button{background:none;border:0;padding:5px 0;font-size:13px;color:#59665e}
 .briefready .nav button.active{color:#253e34;border-bottom:2px solid #253e34;font-weight:700}
 .briefready .screen{display:none}
 .briefready .screen.active{display:block}
@@ -28,7 +28,7 @@
 .briefready .piece.resolved{background:#c5d3b2;color:#253e34}
 .briefready .piece strong{font-size:15px;letter-spacing:-.4px}
 .briefready .piece.wide strong{font-size:24px;letter-spacing:-.8px}
-.briefready .piece small{font-size:10px;opacity:.8}
+.briefready .piece small{font-size:13px;opacity:.8}
 .briefready .side{border-top:2px solid #34372e;padding-top:13px}
 .briefready .quote{font:17px/1.7 Georgia,serif}
 .briefready mark{background:none;color:inherit}
@@ -37,24 +37,24 @@
 .briefready .question h2{font-size:21px;letter-spacing:-.7px;line-height:1.2;margin:10px 0}
 .briefready .tag{font:10px ui-monospace,monospace;color:#8b630e}
 .briefready .answer{width:100%;background:#f4f2e9;border:1px solid #d7d2c1;padding:9px;resize:vertical;min-height:68px;margin:12px 0 8px;border-radius:3px}
-.briefready .primary{background:#253e34;color:#fffdf4;border:1px solid #253e34;border-radius:4px;font-weight:650;padding:10px 13px;font-size:11px}
+.briefready .primary{background:#253e34;color:#fffdf4;border:1px solid #253e34;border-radius:9px;font-weight:650;padding:13px 18px;font-size:14px}
 .briefready .primary:hover{background:#3b5948}
-.briefready .outline{background:transparent;border:1px solid #a7a99b;border-radius:4px;padding:9px 12px;font-size:11px}
-.briefready .link{background:none;border:0;text-decoration:underline;text-underline-offset:3px;font-size:10px;padding:5px 0}
+.briefready .outline{background:transparent;border:1px solid #a7a99b;border-radius:4px;padding:9px 12px;font-size:14px}
+.briefready .link{background:none;border:0;text-decoration:underline;text-underline-offset:3px;font-size:13px;padding:5px 0}
 .briefready .rule{height:1px;background:#d7d4c9;margin:15px 0}
-.briefready .footer{padding:14px 23px;border-top:1px solid #d7d4c9;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.briefready .footer{padding:18px 5%;font-size:13px;border-top:1px solid #d7d4c9;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .briefready .dots{display:flex;gap:4px}
 .briefready .dots span{width:15px;height:7px;border-radius:2px;background:#c9c7bb}
 .briefready .dots .full{background:#47725b}
 .briefready .dots .answered{background:#9eaf8d}
-.briefready .paper{background:#fffdf4;padding:18px;border:1px solid #d7d2c1;box-shadow:3px 3px 0 #dedacf}
+.briefready .paper{background:#fffefa;padding:clamp(18px,3vw,34px);border:1px solid #d7d4c9;border-radius:18px;box-shadow:0 12px 32px #253e340c,0 3px 0 #e4e1d6}
 .briefready .paper textarea{width:100%;min-height:180px;resize:vertical;background:transparent;border:0;line-height:1.9}
 .briefready .hidden{display:none}
-.briefready .intake{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:22px}
-.briefready .previewtiles{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:22px}
-.briefready .previewtiles div{padding:12px;border-radius:4px;background:#253e34;color:#fffdf4;font-weight:650;font-size:11px}
-.briefready .previewtiles .gap{border:1px dashed #a29d8b;background:transparent;color:#716a58}
-@media(max-width:520px){
+.briefready .intake{display:grid;grid-template-columns: .9fr 1.1fr;align-items:center;gap:5vw}
+
+
+
+@media(max-width:760px){
   .briefready .body{padding:16px}
   .briefready .layout,.briefready .intake{grid-template-columns:1fr}
   .briefready header{padding:14px 16px}
@@ -65,29 +65,187 @@
 }
 
 body{margin:0;background:#f4f2e9}
-.briefready{max-width:940px;margin:24px auto;overflow-wrap:anywhere}
+
 .briefready .accent{color:#52775e}
-.briefready .intro{margin-top:14px}
-.briefready .previewtiles .deadline{background:#f6d66c;color:#2b281e}
+
+
 .briefready .boardlabel{margin-bottom:8px}
 .briefready .piece.last{grid-column:1/-1;min-height:75px}
 .briefready .quote{margin-top:10px;white-space:pre-wrap}
 .briefready .rationale{color:#6c6859}
-.briefready .provenance{border-top:1px solid #e3dece;margin-top:14px;padding-top:10px;font-size:9px;color:#777268}
-.briefready .legend{display:flex;gap:12px;flex-wrap:wrap;color:#77786e;font-size:9px;margin-top:10px}
-.briefready .hint,.briefready .disclosure{font-size:10px;margin-top:10px;color:#777268}
+.briefready .provenance{border-top:1px solid #e3dece;margin-top:14px;padding-top:10px;font-size:12px;color:#59665e}
+.briefready .legend{display:flex;gap:12px;flex-wrap:wrap;color:#59665e;font-size:12px;margin-top:10px}
+.briefready .hint,.briefready .disclosure{font-size:13px;margin-top:10px;color:#59665e}
 .briefready .fullwidth{width:100%}
-.briefready .submit{margin-top:12px}
-.briefready .document{margin-top:21px}
-.briefready .document textarea{min-height:390px}
-.briefready .briefactions{margin-top:15px}
+.briefready .submit{margin-top:20px;font-size:16px;padding:16px}
+.briefready .briefheading,
+.briefready .document,
+.briefready .briefactions {
+  max-width: 850px;
+  margin-inline: auto;
+}
+.briefready .document {
+  margin-top: clamp(18px, 3vw, 32px);
+}
+.briefready .document > .flex {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.briefready .document textarea {
+  display: block;
+  min-height: clamp(180px, 42svh, 560px);
+  padding: 8px clamp(4px, 2vw, 24px);
+  font: clamp(16px, 2.2vw, 17px)/1.6 Georgia, serif;
+  color: #26382e;
+  scrollbar-color: #a2b19e transparent;
+}
+.briefready .briefactions { margin-top: 22px }
 .briefready .briefactions div{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width: 480px) {
+  .briefready .document { padding: 14px }
+  .briefready .document::before { inset: -4px 4px 4px -3px; transform: rotate(-1deg) }
+  .briefready .briefactions { margin-top: 14px }
+  .briefready .briefactions div { width: 100% }
+  .briefready .briefactions button { flex: 1 }
+}
 .briefready header,.briefready .actions,.briefready .dots,.briefready .footer{flex-wrap:wrap}
 .briefready .layout>* ,.briefready .intake>*{min-width:0}
 .briefready .piece:focus-visible,.briefready .piece.empty.selected:focus-visible{outline:2px solid #567a5c;outline-offset:3px}
 .briefready button:disabled{cursor:default}
 .briefready .outline:disabled{opacity:.6}
 .briefready .paper [role=status]:not(:empty){margin-top:8px}
-@media(max-width:940px){.briefready{margin:0 auto}}
+
 @media(prefers-reduced-motion:reduce){.briefready .piece{transition:none}}
 
+
+.briefready .intake h1 {
+  font-size: clamp(42px, 5.5vw, 76px);
+  letter-spacing: -.065em;
+  line-height: .99;
+}
+.intake .intro {
+  margin-top: 22px;
+  max-width: 39ch;
+  font-size: 18px;
+  color: #505c53;
+}
+.previewtiles {
+  background: url("/pieces.png") left center / contain no-repeat;
+  aspect-ratio: 3;
+  margin-top: 32px;
+  max-width: 460px;
+  transform: rotate(-4deg);
+}
+body {
+  background: radial-gradient(#7462381c .85px, transparent 1px) 0 0 / 18px 18px, #f7f5eb;
+}
+.briefready .nav { counter-reset: stage; align-items: center }
+.briefready .nav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.nav button::before {
+  counter-increment: stage;
+  content: counter(stage) / "";
+  border: 1px solid #bcbfb0;
+  border-radius: 50%;
+  width: 24px;
+  line-height: 24px;
+}
+.briefready .nav button.active { border: none }
+.nav .active::before { background: #253e34; color: white }
+.briefready .paper {
+  position: relative;
+  border-radius: 6px;
+  box-shadow: 0 16px 32px #42301714;
+  isolation: isolate;
+}
+.paper::before {
+  content: "";
+  position: absolute;
+  inset: -9px 4px 5px -7px;
+  transform: rotate(-2.5deg);
+  background: #e5ead8;
+  border: 1px solid #bbc4ab;
+  border-radius: 6px;
+  z-index: -2;
+}
+.paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fffefa;
+  border-radius: inherit;
+  z-index: -1;
+}
+.intake form .flex::before {
+  content: "";
+  position: absolute;
+  top: -17px;
+  left: 37%;
+  width: 26%;
+  height: 32px;
+  transform: rotate(4deg);
+  background: repeating-linear-gradient(90deg,#d492110a 0 2px,transparent 2px 4px),#f9d76ac9;
+}
+.intake .mono { font-weight: 700; letter-spacing: 1px }
+.intake .link {
+  color: #254c3c;
+  background: #edf1e6;
+  padding: 8px 13px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.intake .link:hover { background: #dce7cf }
+.briefready .intake .paper textarea {
+  background: repeating-linear-gradient(transparent 0 33px,#e7e6db 33px 34px) 0 5px;
+  line-height: 34px;
+  border: none;
+  padding: 4px;
+  border-radius: 0;
+}
+.briefready .submit { box-shadow: 0 4px #13291f }
+.briefready .submit:active { transform: translateY(2px); box-shadow: 0 2px #13291f }
+.briefready .accent { color: #bb431e }
+.briefready .piece:hover { outline: 2px solid #526d54; outline-offset: 1px }
+.briefready .board { gap: 12px; padding: 16px }
+@media(max-width:760px) {
+  .briefready header { justify-content: center }
+  .briefready .nav { justify-content: space-between; width: 100% }
+  .briefready .nav button { font-size: 12px; gap: 4px }
+  .previewtiles { width: 205px; margin: 12px auto 20px }
+  .intake section { text-align: center }
+  .intake .intro { margin-inline: auto }
+  .briefready .intake h1 { font-size: 38px }
+  .intake .mono { font-size: 10px }
+  .intake .link { padding: 7px }
+  .intake form .flex { flex-wrap: wrap }
+  .briefready .footer { justify-content: center }
+}
+.intake .paper textarea {
+  display: block;
+  margin: 18px 0 8px;
+  padding: 16px;
+  min-height: clamp(240px, 34vh, 390px);
+  background: #fafaf6;
+  border: 1px solid #d4d8cd;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.count { text-align: right; font-size: 12px; color: #59665e }
+.briefready .question { border-radius: 12px }
+.briefready .layout { gap: 32px }
+.briefready .piece { padding: 16px; border-radius: 9px }
+.briefready .dots { flex-wrap: wrap }
+.briefready .nav button { min-height: 40px }
+@media(max-width:760px) {
+  .intake .intro { font-size:16px; margin-top:12px }
+  .intake .paper textarea { min-height:190px }
+  .briefready .nav { gap:12px }
+  .briefready .answer { font-size:16px }
+}

@@ -34,13 +34,22 @@ export function compose(project: Project, answers: Answers) {
   const open = project.pieces.filter(p => unanswered(p, answers));
   const confirmed = project.pieces.filter(p => p.type === "confirmed");
   const answered = project.pieces.filter(p => answers[p.key]);
+  const scope = confirmed.map(p => {
+    const quotes = p.evidence.map(e => "“" + e.quote + "”").join(" ");
+    return `• ${p.name}\n  ${quotes}`;
+  });
+  const replies = answered.map(p => `• ${p.name} — ${answers[p.key]}`);
+  const decisions = open.map((p, i) =>
+    `${i + 1}. ${p.name} — To be confirmed\n   ${p.question}`
+  );
   return [
-    project.title.toUpperCase() + " — PROJECT BRIEF",
-    "PROJECT OVERVIEW\n" + project.overview,
-    "CONFIRMED SCOPE\n" + (confirmed.map(p => "[ ] " + p.name + " — " + p.evidence.map(e => "“" + e.quote + "”").join(", ")).join("\n") || "None confirmed."),
-    "CLIENT ANSWERS\n" + (answered.map(p => p.name + " — " + answers[p.key]).join("\n") || "None recorded."),
-    "TO BE CONFIRMED\n" + (open.map(p => p.name + " — To be confirmed").join("\n") || "No unanswered items remain in the tracked checklist."),
-    "QUESTIONS FOR THE CLIENT\n" + (questions(open) || "None outstanding in the tracked checklist."),
-    "Draft for human review.",
+    `${project.title} — Project brief\nDraft for review`,
+    project.demo ? "Project overview" : "Original request",
+    project.overview,
+    "Confirmed scope",
+    scope.join("\n\n") || "No scope confirmed yet.",
+    ...(replies.length ? ["Client answers", replies.join("\n")] : []),
+    "Open decisions and client questions",
+    decisions.join("\n\n") || "All tracked questions have been answered.",
   ].join("\n\n");
 }
