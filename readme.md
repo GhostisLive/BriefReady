@@ -58,4 +58,18 @@ For the live fixture evaluation, run
 `TEST_LIVE_GROQ=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/live-evaluation.test.ts`.
 It compares each validated draft with the fixture’s labelled status, category and evidence phrase. Explicit recall uses the 11 confirmed labels. The fixtures label one expected finding per request, so this score cannot establish the correctness of every additional model finding.
 
+## Live extraction evaluation · 12 December 2026
+
+Groq `openai/gpt-oss-20b` processed the same 30 synthetic requests in each run. The fixture labels and evaluator were unchanged.
+
+| Run | Valid drafts | Label matches | Explicit recall | Unexpected checklist candidates | Median validated latency |
+| --- | --- | --- | --- | --- | --- |
+| Baseline | 27/30 | 12/30 | 8/11 | 2 across 22 checks, including one punctuation difference | 985 ms |
+| Revised prompt and evidence handling | 30/30 | 25/30 | 11/11 | 3 across 25 checks | 1,375 ms |
+| Final ambiguity and copy safeguards | 30/30 | 30/30 | 11/11 | 0 across 25 checks | 1,439 ms |
+
+The baseline rejected three invalid evidence spans. The intermediate run still offered vague booking, delivery and integration requests as checklist candidates. The final run passed the automated gates, with a 454 ms increase in median latency over baseline. Timing includes retries for validated requests and excludes the pause between fixtures.
+
+These are regression results on examples used during development. Each fixture checks one expected finding. Five missing-detail cases allow other deliverables and are excluded from checklist comparisons. Exact source matching checks provenance only. Generalization to unseen requests and the five-person pilot remain unverified.
+
 The [Round 1 progress audit and proposed Round 3 improvements](docs/round-progress.md) include a local judging walkthrough, acceptance checks and the three commitments drafted for submission.

@@ -60,3 +60,93 @@ it("keeps a real feature after sample copy eligible for review", async () => {
   const draft=await analyse(text);
   expect(exportBrief(draft,new Set(["f0"])).checklist).toBe("- Add a contact form.");
 });
+
+it.each([
+  ["Ship in April. Ship in August instead?", "timing"],
+  ["Use green only. Use orange only.", "preference"],
+  ["Require login for everyone. Allow guests.", "scope"],
+  ["No profiles. Enable profiles.", "scope"],
+])("retains exact adjacent conflict evidence for %s", async (text, category) => {
+  provider([explicit(text.split(".")[0])]);
+  const draft = await analyse(text);
+  expect(draft.findings).toHaveLength(1);
+  expect(draft.findings[0]).toMatchObject({status:"unclear", category, conflict:true,
+    evidence:[{quote:text, start:0, end:text.length}]});
+});
+
+it("does not fold intervening requirements into a conflict", async () => {
+  provider([explicit("Publish a menu.")]);
+  const draft = await analyse("Include maps. Publish a menu. Omit maps.");
+  expect(draft.findings.find(f => f.conflict)?.evidence.map(e => e.quote))
+    .toEqual(["Include maps.", "Omit maps."]);
+  expect(draft.findings[0].status).toBe("confirmed");
+});
+
+it.each([
+  ["Refresh our style.", "preference"],
+  ["Integrate our existing systems.", "dependency"],
+  ["Launch ASAP.", "timing"],
+  ["Make recommendations smarter.", "scope"],
+])("asks for clarification about %s", async (text,category) => {
+  provider([explicit(text)]);
+  const draft = await analyse(text);
+  expect(draft.findings[0]).toMatchObject({status:"unclear",category});
+  expect(draft.questions).toHaveLength(1);
+});
+
+it("discards spurious evidence for missing details", async () => {
+  provider([{...explicit("invented"),status:"missing",question:"What is required?"}]);
+  expect((await analyse("Sample text: hello.")).findings[0].evidence).toEqual([]);
+});
+
+it("restores sentence punctuation from the actual span", async () => {
+  provider([explicit("Publish a menu")]);
+  const text = "Welcome. Publish a menu!";
+  expect((await analyse(text)).findings[0].evidence[0]).toMatchObject({start:9,end:text.length,quote:"Publish a menu!"});
+});
+
+it.each([
+  ["Add a form. Add a form.", "Add a form."],
+  ["Do not add tracking.", "add tracking."],
+  ["Publish a menu.", "Publish a map."],
+])("rejects unsafe evidence for %s", async (text, quote) => {
+  provider([explicit(quote)]);
+  await expect(analyse(text)).rejects.toThrow();
+});
+
+it("keeps vague delivery and general booking out of confirmed output", async () => {
+  const clauses = ["Build a modern website quickly.", "Let customers book appointments."];
+  provider(clauses.map(explicit));
+  const draft = await analyse(clauses.join(" "));
+  expect(draft.findings[1]).toMatchObject({category:"scope", status:"unclear",
+    fork:{first:"Appointment request", second:"Instant reservation"}});
+  expect(exportBrief(draft,new Set(["f0","f1"])).checklist).toBe("");
+});
+
+it("does not invent a fork when booking behavior is specified", async () => {
+  const text = "Let patients book appointments. Confirm instantly.";
+  provider([explicit("Let patients book appointments.")]);
+  expect((await analyse(text)).findings[0].fork).toBeUndefined();
+});
+
+it("preserves a specific named integration", async () => {
+  const text = "Connect Stripe to Shopify.";
+  provider([explicit(text)]);
+  expect((await analyse(text)).findings[0].status).toBe("confirmed");
+});
+
+it("asks about missing visual direction only for a bare design request", async () => {
+  for (const text of ["Redesign our app.", "Redesign our app in a minimalist style."]) {
+    provider([explicit(text)]);
+    const draft = await analyse(text);
+    expect(draft.findings.filter(f => f.category === "preference" && f.status === "missing"))
+      .toHaveLength(text.includes("minimalist") ? 0 : 1);
+  }
+});
+
+it("asks for real requirements when only example text is supplied", async () => {
+  provider([]);
+  const draft = await analyse('Example text: "Buy it now".');
+  expect(draft.findings.map(f => f.category)).toEqual(["deliverable","scope","acceptance"]);
+  expect(draft.findings.every(f => f.status === "missing" && !f.evidence.length)).toBe(true);
+});

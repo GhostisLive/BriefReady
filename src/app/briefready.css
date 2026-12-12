@@ -239,7 +239,6 @@ body {
 }
 .count { text-align: right; font-size: 12px; color: #59665e }
 .briefready .question { border-radius: 12px }
-.briefready .layout { gap: 32px }
 .briefready .piece { padding: 16px; border-radius: 9px }
 .briefready .dots { flex-wrap: wrap }
 .briefready .nav button { min-height: 40px }
@@ -249,3 +248,9 @@ body {
   .briefready .nav { gap:12px }
   .briefready .answer { font-size:16px }
 }
+.briefready .reviewtools { margin: 18px 0; overflow-wrap: anywhere }
+.briefready .reviewtools summary { cursor: pointer; font-weight: 600 }
+.briefready .reviewtools label { display: block; margin: 12px 0 }
+.briefready .reviewtools fieldset { min-width: 0; margin: 16px 0; padding: 14px; border: 1px solid currentColor }
+.briefready .reviewtools pre { white-space: pre-wrap; margin: 16px 0 }
+.briefready .reviewtools [role=alert] { display:block; padding:10px; background:#f6d66c; color:#253e34 }

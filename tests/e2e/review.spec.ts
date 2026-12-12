@@ -28,12 +28,13 @@ test("demo answers preserve source evidence, update exports and reopen on mobile
   await expect(page.locator("mark")).toHaveCount(0);
   await deadline.click();
   await page.getByLabel("Client answer").fill("March 12");
-  await page.getByRole("button",{name:"Complete this piece"}).click();
+  await page.getByRole("button",{name:"Review client answer"}).click();
+  await page.getByRole("button",{name:"Accept reviewed reply"}).click();
   await expect(deadline).toContainText("CLIENT ANSWER");
   await expect(page.locator("footer")).toContainText("4 OPEN DECISIONS");
   await page.getByRole("button",{name:"Copy open questions"}).click();
   const copied = await page.evaluate(()=>navigator.clipboard.readText());
-  expect(copied).toContain("1. Which websites");
+  expect(copied).toContain("1. What is the budget");
   expect(copied).not.toContain("launch date");
   await page.getByRole("button",{name:"Open project brief"}).click();
   const brief = page.getByLabel("BAKERY WEBSITE");
@@ -92,4 +93,55 @@ test("live intake renders the validated response for its own request", async ({p
   await expect(page.getByRole("button",{name:"Copy open questions"})).toBeDisabled();
   await page.getByRole("button",{name:"Open project brief"}).click();
   await expect(page.getByLabel("CLIENT PROJECT")).toHaveValue(/Venue map/);
+  await expect(page.getByText("Copy checklist")).toBeDisabled();
+  await page.getByRole("checkbox").press("Space");
+  await expect(page.locator("pre")).toHaveText("- [ ] Provide a map.");
+});
+
+test("fork choices stay private and contradictory replies need review", async ({page}) => {
+  const source = "Include booking.";
+  await page.route("**/api/analyse", route => route.fulfill({json:{
+    findings:[{id:"booking",topic:"Booking",category:"scope",status:"unclear",statement:source,
+      evidence:[{sourceId:"request",quote:source,start:0,end:source.length}],questionId:"q",conflict:false,
+      fork:{first:"Request",firstImplication:"Staff review",second:"Instant",secondImplication:"Live calendar"}}],
+    questions:[{id:"q",category:"scope",text:"How should booking work?"}]
+  }}));
+  await page.goto("/");
+  await page.getByLabel("01 / CLIENT REQUEST").fill(source);
+  await page.getByRole("button",{name:"Find the missing pieces"}).click();
+  await expect(page.locator("input:checked")).toHaveCount(0);
+  await page.getByLabel("Something else").check();
+  await page.getByLabel("Your interpretation").fill("Tentative branch");
+  await page.getByText("Edit client questions").click();
+  await page.getByLabel(/Blocker/).fill("Which booking steps?");
+  await page.getByLabel("Client answer").fill("Remove booking.");
+  await page.getByText("Review client answer").click();
+  await expect(page.getByText(/Possible conflict/)).toBeVisible();
+  await expect(page.getByText("Accept reviewed reply")).toBeDisabled();
+  await page.getByText("Open project brief").click();
+  const brief = page.getByLabel("CLIENT PROJECT");
+  await expect(brief).toHaveValue(/Which booking steps/);
+  await expect(brief).not.toHaveValue(/Remove booking|Tentative branch|Live calendar|Staff review/);
+  await page.getByRole("button",{name:"Assembly",exact:true}).click();
+  await page.getByRole("checkbox").check();
+  await page.getByText("Accept reviewed reply").click();
+  await page.getByText("Open project brief").click();
+  await expect(brief).toHaveValue(/Remove booking/);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByText("Copy checklist")).toBeDisabled();
+});
+
+test("editing a confirmed finding preserves evidence and removes checklist eligibility", async ({page}) => {
+  await page.goto("/?demo=1");
+  await page.locator(".piece").first().click();
+  await page.getByText("Edit finding").click();
+  await page.getByLabel("Finding wording").fill("New shop");
+  await page.getByText("Save as unresolved").click();
+  await expect(page.locator("mark")).toHaveText("new website for our bakery");
+  await page.evaluate(() => Object.defineProperty(navigator,"clipboard",{value:undefined}));
+  await page.getByText("Copy open questions").click();
+  await expect(page.getByLabel("Copy manually")).toHaveValue(/What should change/);
+  await page.getByText("Open project brief").click();
+  await expect(page.getByLabel("BAKERY WEBSITE")).toHaveValue(/New shop.*To be confirmed/);
+  await expect(page.getByRole("checkbox")).toHaveCount(2);
 });
