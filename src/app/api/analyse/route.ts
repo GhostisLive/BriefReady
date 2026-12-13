@@ -1,4 +1,4 @@
-import { analyse, InvalidEvidence, ProviderError } from "../../../lib/ai/groq";
+import { analyse, IncompleteOutput, InvalidEvidence, InvalidJson, ProviderError } from "../../../lib/ai/groq";
 import { sourceSchema } from "../../../lib/domain/brief";
 
 // Per-instance budget; use a shared deployment limit when scaling beyond one instance.
@@ -67,6 +67,10 @@ async function handleAnalysis(req: Request) {
       return error("Could not connect to the analysis provider.", 503);
     if (e instanceof InvalidEvidence)
       return error("A quote could not be matched safely. Retry or review the original wording manually.", 502);
+    if (e instanceof IncompleteOutput)
+      return error("The analysis was cut short. Try a shorter request or start a manual draft.", 502);
+    if (e instanceof InvalidJson || e instanceof SyntaxError)
+      return error("Could not verify the provider’s JSON. Retry or start a manual draft.", 502);
     return error("Could not verify the provider’s draft. Retry or start a manual draft.", 502);
   }
 }

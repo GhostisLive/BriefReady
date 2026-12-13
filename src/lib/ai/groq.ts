@@ -18,12 +18,15 @@ export async function analyse(text: string, evaluation?: Evaluation) {
     return await extract(text, signal, "initial", evaluation);
   } catch (error) {
     if (!(error instanceof z.ZodError || error instanceof SyntaxError || error instanceof InvalidExtraction)) throw error;
-    return extract(text, signal, error instanceof SchemaRejection ? "json" : "correct", evaluation);
+    const retry = error instanceof SchemaRejection ? "json" : error instanceof IncompleteOutput ? "longer" : "correct";
+    return extract(text, signal, retry, evaluation);
   }
 }
 
 class InvalidExtraction extends Error {}
-class SchemaRejection extends InvalidExtraction {}
+export class InvalidJson extends InvalidExtraction {}
+class SchemaRejection extends InvalidJson {}
+export class IncompleteOutput extends InvalidJson {}
 export class InvalidEvidence extends InvalidExtraction {}
 
 export class ProviderError extends Error {
@@ -54,19 +57,20 @@ function sourceQuote(text: string, raw: string) {
   return text.slice(start, end + (/^[.!?](?:\\s|$)/.test(text.slice(end)) ? 1 : 0));
 }
 
-async function extract(text: string, signal: AbortSignal, mode: "initial" | "correct" | "json", evaluation?: Evaluation) {
+async function extract(text: string, signal: AbortSignal, mode: "initial" | "correct" | "json" | "longer", evaluation?: Evaluation) {
   const schema = z.toJSONSchema(responseSchema);
   const format = mode === "json"
     ? { type: "json_object" }
     : { type: "json_schema", json_schema: { name: "brief", strict: true, schema } };
   const correction = mode === "json"
     ? " Return only a JSON object matching this schema: " + JSON.stringify(schema)
+    : mode === "longer" ? " Keep questions and fork descriptions concise. Avoid duplicates. Finish the entire JSON object."
     : mode === "correct" ? " Return at least one finding, even for a short request. Use a nonblank question for each unclear or missing finding and keep topics within 80 characters. Copy exact unique quotes, never invent punctuation. Ask every unresolved question." : "";
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST", signal, cache: "no-store",
     headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: process.env.GROQ_MODEL || "openai/gpt-oss-20b", temperature: 0, max_completion_tokens: 3500,
+      model: process.env.GROQ_MODEL || "openai/gpt-oss-20b", temperature: 0, max_completion_tokens: mode === "initial" ? 3500 : 6000,
       response_format: format,
       messages: [{ role: "system", content: instructions + (evaluation?.variant === "coverage" ? " Check every clause for omissions and preserve the original language of every quote. Check who is responsible and whether each feature is optional." : "") + correction }, { role: "user", content: text }],
     }),
@@ -82,9 +86,15 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
     evaluation.tokens += result.usage.total_tokens;
     evaluation.responses++;
   }
-  const content = result?.choices?.[0]?.message?.content;
-  if (typeof content !== "string") throw new InvalidExtraction("Missing provider output");
-  const { findings } = responseSchema.parse(JSON.parse(content));
+  const choice = result?.choices?.[0];
+  if (choice?.finish_reason === "length") throw new IncompleteOutput("Provider reached its output limit");
+  const content = choice?.message?.content;
+  if (typeof content !== "string") throw new InvalidJson("Missing provider output");
+  const fenced = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i.exec(content);
+  let parsed: unknown;
+  try { parsed = JSON.parse(fenced?.[1] ?? content); }
+  catch { throw new InvalidJson("Malformed provider JSON"); }
+  const { findings } = responseSchema.parse(parsed);
   const conflicts = scopeConflicts(text);
   const priority = {scope:0, deliverable:0, timing:1, constraint:1, dependency:2, acceptance:3, preference:4};
   const qualifiers: typeof findings = [];

@@ -306,6 +306,19 @@ it("sends compact instructions and one unchanged source without requesting dupli
   expect((await analyse(text)).findings[0]).toMatchObject({statement:"Add a map.",evidence:[{start:2,end:12}]});
 });
 
+it("retries truncated output with more room and validates fenced JSON", async () => {
+  const text = "Add a map.";
+  const content = JSON.stringify({findings:[explicit(text)]});
+  const fetch = vi.fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(Response.json({choices:[{finish_reason:"length",message:{content:"{"}}]}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content:"```json\n"+content+"\n```"}}]}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await analyse(text)).findings[0].statement).toBe(text);
+  const [first,retry] = fetch.mock.calls.map(call=>JSON.parse(String(call[1]?.body)));
+  expect(retry.max_completion_tokens).toBeGreaterThan(first.max_completion_tokens);
+  expect(retry.response_format).toEqual(first.response_format);
+});
+
 it.each(["Add a map.", "Invented."])("retries Groq JSON rejection once and checks evidence for %s",async quote=>{
   const text="Add a map.";
   const content=JSON.stringify({findings:[explicit(quote)]});
