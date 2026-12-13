@@ -6,12 +6,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 function explicit(quote:string) {
   return {
-    category:"deliverable", status:"confirmed", statement:quote, quote, topic:quote,
+    category:"deliverable", status:"confirmed",  quote, topic:quote,
     fork:null, question:"", conflict:false,
   };
 }
 
-function provider(findings: ReturnType<typeof explicit>[]) {
+function provider(findings: unknown[]) {
   vi.stubGlobal("fetch", async () => Response.json({choices:[{message:{content:JSON.stringify({findings})}}]}));
 }
 
@@ -118,7 +118,7 @@ it("keeps vague delivery and general booking out of confirmed output", async () 
   const clauses = ["Build a modern website quickly.", "Let customers book appointments."];
   provider(clauses.map(explicit));
   const draft = await analyse(clauses.join(" "));
-  expect(draft.findings[1]).toMatchObject({category:"scope", status:"unclear",
+  expect(draft.findings[0]).toMatchObject({category:"scope", status:"unclear",
     fork:{first:"Appointment request", second:"Instant reservation"}});
   expect(exportBrief(draft,new Set(["f0","f1"])).checklist).toBe("");
 });
@@ -149,4 +149,256 @@ it("asks for real requirements when only example text is supplied", async () => 
   const draft = await analyse('Example text: "Buy it now".');
   expect(draft.findings.map(f => f.category)).toEqual(["deliverable","scope","acceptance"]);
   expect(draft.findings.every(f => f.status === "missing" && !f.evidence.length)).toBe(true);
+});
+
+it("keeps booking mechanics and conditional features open even with shortened evidence", async () => {
+  provider(["Users should be able to book appointments.", "Include discounts"].map(explicit));
+  const draft = await analyse("Users should be able to book appointments. Include discounts if possible.");
+  expect(draft.findings[0].fork).toBeDefined();
+  expect(draft.findings[1].status).toBe("unclear");
+});
+
+it("rejects empty extraction after regeneration", async () => {
+  provider([]);
+  await expect(analyse("Website")).rejects.toThrow();
+});
+
+it("separates clinic decisions and retains exact evidence", async () => {
+  const clauses = ["We need a modern website for our clinic ASAP.", "Patients should be able to book appointments.", "Include online payments if possible.", "Our receptionist will provide photos.", "We want to launch next Friday", "but the payment feature can come later."];
+  const text = clauses.join(" ").replace("Friday but", "Friday, but");
+  provider(clauses.map(explicit));
+  const d = await analyse(text);
+  expect(d.findings.map(f=>f.category)).toEqual(expect.arrayContaining(["dependency","constraint","preference","timing","deliverable"]));
+  expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- website for our clinic");
+  expect(d.questions.map(q=>q.category)).toEqual(["scope","scope","timing","timing","preference"]);
+  for(const f of d.findings) for(const e of f.evidence) expect(text.slice(e.start,e.end)).toBe(e.quote);
+});
+
+it("ranks forks before limiting", async () => {
+  const clauses = ["Style?", "Delivery?", "Hosting?", "Search?"];
+  provider(["preference","timing","dependency","scope"].map((category,i)=>({
+    ...explicit(clauses[i]), category, status:"unclear", question:clauses[i],
+    fork:{first:"Basic",second:"Custom",firstImplication:"Use defaults",secondImplication:"Build new"}
+  })));
+  const d = await analyse(clauses.join(" "));
+  expect(d.findings.filter(f=>f.fork).map(f=>f.category)).toEqual(["scope","timing","dependency"]);
+});
+
+it.each([["Budget ₹20,000.","Budget ₹30,000."],["Launch by March 3.","Launch by March 4."],["Include checkout.","Exclude checkout."]])("detects both orders of %s conflicts", async (a,b)=>{
+  for(const pair of [[a,b],[b,a]]) {
+    provider([...pair,"Add a map."].map(explicit));
+    const d = await analyse(pair.join(" ")+" Add a map.");
+    expect(d.findings.find(f=>f.conflict)?.evidence[0].quote).toBe(pair.join(" "));
+    expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- Add a map.");
+  }
+});
+
+it("deduplicates fragments without losing exclusions",async()=>{
+  const clauses=["Build Home and Contact pages.","No payments.","Launch ASAP."];
+  provider([...clauses, clauses[0]].map(explicit));
+  const d=await analyse(clauses.join(" "));
+  expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- Build Home and Contact pages.");
+  expect(d.questions[0].category).toBe("timing");
+});
+
+it("keeps milestones separate and absent budget without evidence",async()=>{
+  provider([...["Design in May.","Launch in June."].map(q=>({...explicit(q),category:"timing"})),
+    {...explicit(""),topic:"Budget",category:"constraint",status:"missing",question:"What is the budget?"}]);
+  const d=await analyse("Design in May. Launch in June.");
+  expect(d.findings.map(f=>f.status)).toEqual(["confirmed","confirmed","missing"]);
+  expect(d.findings[2].evidence).toEqual([]);
+});
+
+it("keeps interpretations and negative replies out of both checklists",async()=>{
+  const {liveProject,checklist,compose} = await import("../../src/features/review/project");
+  const text="Let patients book appointments. Add a map.";
+  provider(["Let patients book appointments.","Add a map."].map(explicit));
+  const d=await analyse(text);
+  const project=liveProject(text,d);
+  for(const p of project.pieces) p.reviewed=true;
+  const booking=project.pieces.find(p=>p.fork)!;
+  booking.selection=booking.fork!.first;
+  expect(compose(project,{})).not.toContain(booking.selection);
+  expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- Add a map.");
+  expect(checklist(project.pieces)).toBe("- [ ] Add a map.");
+  booking.reply={question:booking.question!,text:"Do not add a booking system.",reviewed:true};
+  expect(checklist(project.pieces)).toBe("- [ ] Add a map.");
+});
+
+it("reopens linked selections and leaves unrelated edits intact",async()=>{
+  const {examples,updatePieces,checklist}=await import("../../src/features/review/project");
+  const pieces=examples[1].pieces.map(p=>({...p,reviewed:true,edit:p.key==="deadline"?"Friday":undefined}));
+  const reply={questionId:"flow",affectedFindingIds:["flow","site"],text:"  Remove the form.  ",question:"Booking?",reviewed:false};
+  const next=updatePieces(pieces,"flow",{answerDraft:undefined,reply,reviewed:false});
+  expect(next[0].revision?.text).toBe(reply.text);
+  expect(next[0].reviewed).toBe(false);
+  expect(next[2]).toBe(pieces[2]);
+  expect(checklist(next)).toBe("");
+});
+
+it("counts usage for the opt-in prompt comparison",async()=>{
+  const quote="Add a map.";
+  const content=JSON.stringify({findings:[explicit(quote)]});
+  vi.stubGlobal("fetch",async (_url:string,init:RequestInit)=>{
+    expect(init.body).toContain("Check every clause");
+    return Response.json({usage:{total_tokens:122},choices:[{message:{content}}]});
+  });
+  const evaluation={variant:"coverage" as const,tokens:0,responses:0};
+  await analyse(quote,evaluation);
+  expect(evaluation.tokens).toBe(122);
+});
+
+it.each(["Modern.","Simple.","ASAP."])("keeps short requests open: %s",async text=>{
+  provider([explicit(text)]);
+  expect((await analyse(text)).findings[0].status).toBe("unclear");
+});
+
+it("preserves exact source wording and titles across languages",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const {liveProject}=await import("../../src/features/review/project");
+  const rows=readFileSync("fixtures/requests/languages.tsv","utf8").trim().split("\n").slice(1);
+  for(const row of rows){
+    const [text,,,quote,expected]=row.split("\t");
+    provider([explicit(quote)]);
+    const d=await analyse(text);
+    expect(liveProject(text,d).title).toBe(quote.replace(/[.!?]$/,""));
+    expect(exportBrief(d,new Set(["f0"])).checklist).toBe("- "+expected);
+  }
+});
+
+it("retains shared exclusions and exact whitespace in fragmented requests",async()=>{
+  const text="Add Home and About, no payments or login.\nMap  please";
+  provider(["Add Home and About","no payments or login","Map  please"].map(explicit));
+  const d=await analyse(text);
+  expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- Add Home and About\n- Map  please");
+});
+
+it("keeps a generic title without an explicit deliverable",async()=>{
+  const {liveProject}=await import("../../src/features/review/project");
+  provider([explicit("ASAP.")]);
+  expect(liveProject("ASAP.",await analyse("ASAP.")).title).toBe("Client project");
+});
+
+it("anchors shortened wording within its verified sentence even if repeated",async()=>{
+  const text="Keep the old website. We need a modern website ASAP.";
+  provider([explicit("We need a modern website ASAP.")]);
+  const d=await analyse(text);
+  expect(d.findings[0].evidence[0]).toMatchObject({quote:"website",start:text.lastIndexOf("website")});
+});
+
+it("keeps verified unclear evidence when optional display wording is blank",async()=>{
+  provider([{...explicit("Booking?"),status:"unclear",topic:" ",question:"How should booking work?"}]);
+  const d=await analyse("Booking?");
+  expect(d.findings[0]).toMatchObject({statement:"Booking?",status:"unclear"});
+});
+
+it("sends compact instructions and one unchanged source without requesting duplicate statements",async()=>{
+  const text="  Add a map.\n";
+  const content=JSON.stringify({findings:[explicit("Add a map.")]});
+  vi.stubGlobal("fetch",async (_url:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body));
+    expect(body.messages[0].content.length).toBeLessThan(1200);
+    expect(body.messages.slice(1)).toEqual([{role:"user",content:text}]);
+    const item=body.response_format.json_schema.schema.properties.findings.items;
+    expect(item.properties).not.toHaveProperty("statement");
+    return Response.json({choices:[{message:{content}}]});
+  });
+  expect((await analyse(text)).findings[0]).toMatchObject({statement:"Add a map.",evidence:[{start:2,end:12}]});
+});
+
+it.each(["Add a map.", "Invented."])("retries Groq JSON rejection once and checks evidence for %s",async quote=>{
+  const text="Add a map.";
+  const content=JSON.stringify({findings:[explicit(quote)]});
+  const fetch=vi.fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(Response.json({error:{type:"invalid_request_error",code:"json_validate_failed",failed_generation:"private"}},{status:400}))
+    .mockResolvedValueOnce(Response.json({choices:[{message:{content}}]}));
+  vi.stubGlobal("fetch",fetch);
+  if(quote===text) expect((await analyse(text)).findings[0].statement).toBe(text);
+  else await expect(analyse(text)).rejects.toThrow("Unsupported");
+  expect(fetch).toHaveBeenCalledTimes(2);
+  const [first,second]=fetch.mock.calls.map(call=>call[1]!);
+  expect(second.signal).toBe(first.signal);
+  const retry=JSON.parse(String(second.body));
+  expect(retry.response_format).toEqual({type:"json_object"});
+  expect(retry.messages[0].content).toContain("JSON");
+  expect(retry.messages[1].content).toBe(text);
+  expect(second.body).not.toContain("private");
+});
+
+it("skips answered topics while keeping unrelated missing decisions in the same category",async()=>{
+  const stated={...explicit("Budget $500."),topic:"Budget",category:"constraint",question:"What is the budget?"};
+  const gap={...explicit(""),category:"constraint",status:"missing",topic:" budget ",question:"How much can you spend?"};
+  provider([gap,stated,{...gap,topic:"Hosting restrictions",question:"Which hosts can we use?"}]);
+  const draft=await analyse("Budget $500.");
+  expect(draft.questions.map(q=>q.text)).toEqual(["Which hosts can we use?"]);
+  expect(draft.findings).toHaveLength(2);
+});
+
+it("rejects a positive fragment of a shared exclusion in a compound sentence",async()=>{
+  provider([explicit("login")]);
+  await expect(analyse("Add maps, but do not include accounts or login.")).rejects.toThrow();
+});
+
+it("keeps a conditional list open even when only one feature is quoted",async()=>{
+  provider([explicit("payments"),explicit("refunds")]);
+  const d=await analyse("If possible, include payments and refunds.");
+  expect(d.findings.map(f=>f.status)).toEqual(["unclear","unclear"]);
+  expect(exportBrief(d,new Set(["f0","f1"])).checklist).toBe("");
+});
+
+it("keeps an open question when proposed branches have identical consequences",async()=>{
+  const q="Support search.";
+  provider([{...explicit(q),status:"unclear",category:"scope",question:"What should search include?",
+    fork:{first:"Basic",second:"Advanced",firstImplication:"Search the catalog.",secondImplication:"search the catalog!"}}]);
+  const d=await analyse(q);
+  expect(d.findings[0].fork).toBeUndefined();
+  expect(d.questions).toHaveLength(1);
+});
+
+it("fills omitted estimation questions for a bare project without duplicating supplied questions",async()=>{
+  const text="Build a marketplace.";
+  provider([explicit(text),{...explicit(""),status:"missing",topic:"Delivery",category:"timing",question:"When is delivery?"}]);
+  const d=await analyse(text);
+  expect(d.questions.map(q=>q.category)).toEqual(["scope","timing","constraint","dependency","acceptance"]);
+  expect(d.findings.filter(f=>f.status==="missing").every(f=>!f.evidence.length)).toBe(true);
+});
+
+it("keeps three implementation blockers ahead of visual choices in browser and domain exports",async()=>{
+  const {liveProject,openQuestions,checklist}=await import("../../src/features/review/project");
+  const cases=[
+    ["preference","Refresh the branding.","Which assets should change?","Colors only","Update design tokens","Full rebrand","Replace logos and templates"],
+    ["dependency","Connect the calendar.","How should changes sync?","One way","Import events","Two way","Also publish changes"],
+    ["timing","Roll out soon.","How should launch be staged?","Single release","Deploy together","Pilot","Gate access for a trial group"],
+    ["scope","Offer checkout.","Where should customers pay?","Hosted","Redirect to provider","Embedded","Render payment form in checkout"],
+  ];
+  provider(cases.map(([category,quote,question,first,firstImplication,second,secondImplication])=>({
+    ...explicit(quote),category,question,status:"unclear",fork:{first,firstImplication,second,secondImplication},
+  })));
+  const source=cases.map(row=>row[1]).join(" ");
+  const draft=await analyse(source);
+  const pieces=liveProject(source,draft).pieces;
+  expect(openQuestions(pieces,{}).map(p=>p.question)).toEqual(cases.map(row=>row[2]).reverse());
+  expect(pieces.map(p=>p.fork?.first)).toEqual(["Hosted","Single release","One way",undefined]);
+  expect(checklist(pieces.map(p=>({...p,selection:"A",reviewed:true})))).toBe("");
+  expect(exportBrief(draft,new Set(draft.findings.map(f=>f.id))).checklist).toBe("");
+});
+
+it("asks about dependencies even when a short deliverable is unclear", async () => {
+  const request = "We need a store.";
+  provider([{...explicit(request), status:"unclear", question:"What type of store is required?"}]);
+  const draft = await analyse(request);
+  expect(draft.findings).toContainEqual(expect.objectContaining({
+    category:"dependency", status:"missing", evidence:[],
+  }));
+  expect(draft.findings.some(f => f.status === "confirmed")).toBe(false);
+});
+
+it("requests a nonempty corrected extraction for a short request", async () => {
+  const request = "We need a store.";
+  const replies = [[], [explicit(request)]];
+  const fetch = vi.fn(async (_url:string, _init:RequestInit) =>
+    Response.json({choices:[{message:{content:JSON.stringify({findings:replies.shift()})}}]}));
+  vi.stubGlobal("fetch", fetch);
+  await analyse(request);
+  expect(JSON.parse(String(fetch.mock.calls[1][1].body)).messages[0].content).toContain("at least one finding");
 });

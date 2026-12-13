@@ -6,6 +6,28 @@ BriefReady turns a vague client request into evidence-linked requirements, focus
 
 **Status:** Paste a request for Groq analysis or draft manually. Review evidence and client replies before copying a checklist. Session data clears on refresh.
 
+## Screenshots
+
+Choose **Clinic website** from the offline examples to follow this walkthrough without an API key.
+
+### 1. Read the request
+
+The clinic wants a contact form and appointment booking. What happens after a patient picks a time?
+
+![The request screen with the clinic website example loaded](screenshots/request.png)
+
+### 2. Compare booking options
+
+The Scope Fork highlights the client's words and asks whether staff should confirm each request or patients should be able to reserve a slot immediately.
+
+![Review screen showing the highlighted booking request and both options unselected](screenshots/review.png)
+
+### 3. Preview the brief
+
+The contact form is in scope. Booking and the launch date stay open for review.
+
+![Editable clinic brief showing one of three decisions covered and two still open](screenshots/brief.png)
+
 ## Start here
 - [Product plan](product.md): scope, acceptance criteria, architecture, demo and evaluation targets.
 - [Agent guide](agent.md): implementation and evidence rules.
@@ -73,3 +95,9 @@ The baseline rejected three invalid evidence spans. The intermediate run still o
 These are regression results on examples used during development. Each fixture checks one expected finding. Five missing-detail cases allow other deliverables and are excluded from checklist comparisons. Exact source matching checks provenance only. Generalization to unseen requests and the five-person pilot remain unverified.
 
 The [Round 1 progress audit and proposed Round 3 improvements](docs/round-progress.md) include a local judging walkthrough, acceptance checks and the three commitments drafted for submission.
+
+## Release check · 13 December 2026
+
+The latest local production build passed lint, type checking, 103 offline unit tests and 22 browser tests including a live API check. The standard Groq evaluation completed 30/30 synthetic requests, up from 29/30 in the preceding run. It matched all 30 labels, recalled 11/11 explicit requirements and verified 31/31 source spans. Review found no unsupported claims among 16 confirmations. No fork alternatives leaked into confirmed exports. Median validated latency was 1,013.5 ms.
+
+Use the [three-minute clinic demo](tests/e2e/demo.md) for a repeatable walkthrough. It uses prepared data. The evaluation above used live inference on development fixtures. Public deployment and physical phone checks remain unverified.

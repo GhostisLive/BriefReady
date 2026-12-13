@@ -7,7 +7,10 @@ export type Piece = {
   statement?: string; deliverable?: boolean; preference?: boolean; reviewed?: boolean; conflict?: boolean;
   fork?: ReturnType<typeof parseDraft>["findings"][number]["fork"];
   selection?: string; edit?: string;
-  reply?: { text: string; question: string; reviewed: boolean };
+  questionId?: string;
+  affected?: string[];
+  revision?: {text:string; question:string};
+  reply?: { questionId?:string; affectedFindingIds?:string[]; text: string; question: string; reviewed: boolean };
   key: string; name: string; type: "confirmed" | "unclear" | "missing";
   why: string; question?: string; evidence: readonly { quote: string; start: number; end: number }[];
 };
@@ -55,9 +58,10 @@ export function liveProject(source: string, response: unknown): Project {
   const data = parseDraft([{ id: "request", kind: "request", text: source }], response);
   if (!data.findings.length) throw new Error("No project decisions were found. Add more detail and try again.");
   return {
-    title: "Client project", overview: source, source, demo: false,
+    title: data.findings.find(f=>f.status==="confirmed" && f.category==="deliverable" &&
+      f.statement.length <= 64 && !f.statement.includes("\n"))?.statement.replace(/[.!?]$/, "") || "Client project", overview: source, source, demo: false,
     pieces: data.findings.map(f => ({
-      key: "finding-" + f.id, statement: f.statement, fork: f.fork, conflict: f.conflict, deliverable: f.category === "deliverable",
+      key: "finding-" + f.id, questionId:f.questionId ?? undefined, statement: f.statement, fork: f.fork, conflict: f.conflict, deliverable: f.category === "deliverable",
       preference: (data.questions.find(q => q.id === f.questionId)?.category ?? f.category) === "preference", name: f.topic || f.category, type: f.status,
       evidence: f.evidence, why: f.statement, question: data.questions.find(q => q.id === f.questionId)?.text,
     })),
@@ -112,4 +116,16 @@ export function compose(project: Project, answers: Answers) {
     "Open decisions and client questions",
     decisions.join("\n\n") || "All tracked questions have been answered.",
   ].join("\n\n");
+}
+
+export function updatePieces(pieces: Piece[], key: string, patch: Partial<Piece>) {
+  const reply = patch.reply;
+  return pieces.map(p => {
+    if (p.key === key) return {...p,...patch};
+    if (!("answerDraft" in patch) || !reply || reply.reviewed || !reply.affectedFindingIds?.includes(p.key)) return p;
+    return {...p, type:"unclear" as const, reviewed:false, conflict:true,
+      question:p.question || "What should change about " + p.name + "?",
+      revision:{text:reply.text,question:reply.question},
+      reply:p.reply && {...p.reply,reviewed:false}};
+  });
 }

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Assembly from "./Assembly";
-import { Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions } from "./project";
+import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions } from "./project";
 
 type Screen = "Request" | "Review" | "Brief";
 
@@ -78,7 +78,7 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
   }
   function update(key: string, patch: Partial<Piece>) {
     if (!project) return;
-    setProject(current => current && ({...current, pieces: current.pieces.map(p => p.key === key ? {...p, ...patch} : p)}));
+    setProject(current => current && ({...current, pieces: updatePieces(current.pieces,key,patch)}));
     setCopied("");
     if (manual !== null && ("question" in patch || "reply" in patch || "edit" in patch)) setStale(true);
     setFallback("");

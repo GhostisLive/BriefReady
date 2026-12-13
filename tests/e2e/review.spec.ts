@@ -177,7 +177,7 @@ test("live intake renders the validated response for its own request", async ({p
   await expect(page.locator(".fullRequest .quote")).toContainText(request);
   await expect(page.getByRole("button",{name:"Copy open questions"})).toBeDisabled();
   await page.getByRole("button",{name:"Open project brief"}).click();
-  await expect(page.getByLabel("CLIENT PROJECT")).toHaveValue(/Venue map/);
+  await expect(page.getByRole("textbox",{name:"PROVIDE A MAP",exact:true})).toHaveValue(/Venue map/);
   await expect(page.getByText("Copy checklist")).toBeDisabled();
   await page.getByRole("checkbox").press("Space");
   await expect(page.locator(".listPreview li")).toHaveText("Provide a map.");
@@ -229,4 +229,22 @@ test("editing a confirmed finding preserves evidence and removes checklist eligi
   await page.getByText("Open project brief").click();
   await expect(page.getByLabel("BAKERY WEBSITE")).toHaveValue(/New shop.*To be confirmed/);
   await expect(page.getByRole("checkbox")).toHaveCount(2);
+});
+
+test("a partial reply reopens only linked decisions", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Clinic website");
+  await page.getByText("Find the missing pieces").click();
+  await page.getByLabel("Client answer").fill("Remove the contact form. Booking is undecided.");
+  await page.getByText("Does this reply affect other decisions?").press("Enter");
+  await page.getByRole("checkbox",{name:"Clinic website"}).check();
+  await page.getByText("Review client answer").click();
+  await page.getByRole("checkbox").check();
+  await expect(page.getByText("Accept reviewed reply")).toBeDisabled();
+  await page.locator(".piece").filter({hasText:"Clinic website"}).first().click();
+  await expect(page.getByText("Related client reply")).toBeVisible();
+  await expect(page.locator("#inspector")).toContainText("Remove the contact form.");
+  await expect(page.locator(".piece").filter({hasText:"Launch date"})).toContainText("MISSING");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });

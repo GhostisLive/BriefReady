@@ -1,9 +1,22 @@
-import { readFileSync } from "node:fs";
+import { ZodError } from "zod";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { analyse } from "../../src/lib/ai/groq";
+import { exportBrief } from "../../src/lib/domain/brief";
+import { analyse, ProviderError } from "../../src/lib/ai/groq";
 
 it.skipIf(process.env.TEST_LIVE_GROQ !== "1")("evaluates Groq against the labelled requests", async () => {
-  const rows = readFileSync("fixtures/requests/labels.tsv", "utf8").trimEnd().split("\n").slice(1);
+  const language = process.env.EVAL_LANGUAGE || "baseline";
+  const variant = process.env.EVAL_VARIANT || "standard";
+  if (variant !== "standard" && variant !== "coverage") throw new Error("Unknown evaluation variant");
+  const evaluation: Parameters<typeof analyse>[1] = {variant,tokens:0,responses:0};
+  const file = language === "baseline" ? "labels" : "languages";
+  const rows = readFileSync("fixtures/requests/"+file+".tsv","utf8").trimEnd().split("\n").slice(1)
+    .filter(row=>language==="baseline" || row.split("\t")[5]===language);
+  if (!rows.length) throw new Error("Unknown evaluation language");
+  const failures: Record<string,number> = {};
+  const failedFixtures = [];
+  let spans = 0, exact = 0, leakage = 0;
+  const mismatches: string[] = [];
   let matched = 0;
   let recalled = 0;
   let explicit = 0;
@@ -12,6 +25,7 @@ it.skipIf(process.env.TEST_LIVE_GROQ !== "1")("evaluates Groq against the labell
   let punctuationOnly = 0;
   let checkedFixtures = 0;
   const durations: number[] = [];
+  const review = [];
   for (const row of rows) {
     const [request, status, category, quote, checklist] = row.split("\t");
     if (status === "confirmed") explicit++;
@@ -20,16 +34,26 @@ it.skipIf(process.env.TEST_LIVE_GROQ !== "1")("evaluates Groq against the labell
       let draft;
       for (let attempt = 0; ; attempt++) {
         try {
-          draft = await analyse(request);
+          draft = await analyse(request,evaluation);
           break;
         } catch (error) {
-          const limited = error instanceof Error && error.message === "Groq HTTP 429";
+          const limited = error instanceof ProviderError && error.status === 429;
           const disconnected = error instanceof TypeError && error.message === "fetch failed";
           if ((!limited && !disconnected) || attempt >= 2) throw error;
-          await new Promise(resolve => setTimeout(resolve, limited ? 60000 : 2000));
+          await new Promise(resolve => setTimeout(resolve, limited ? (error.retryAfter || 60)*1000 : 2000));
         }
       }
       completed++;
+      const output = exportBrief(draft,new Set(draft.findings.map(f=>f.id)));
+      for (const f of draft.findings) {
+        for (const e of f.evidence) {
+          spans++;
+          if (request.slice(e.start,e.end) === e.quote) exact++;
+        }
+        if (f.fork && Object.values(f.fork).some(value=>output.checklist.includes(value) || output.brief.includes(value))) leakage++;
+      }
+      review.push({request,confirmed:draft.findings.filter(f=>f.status==="confirmed").map(f=>[f.category,f.statement]),
+        forks:draft.findings.filter(f=>f.fork).map(f=>f.fork)});
       durations.push(Date.now() - start);
       const found = draft.findings.some(f => f.status === status && f.category === category &&
         (!quote || f.evidence.some(e => e.quote.includes(quote))));
@@ -47,14 +71,24 @@ it.skipIf(process.env.TEST_LIVE_GROQ !== "1")("evaluates Groq against the labell
       }
       if (found) matched++;
       if (found && status === "confirmed") recalled++;
-      if (!found) console.info("Label mismatch:", request);
+      if (!found) mismatches.push(request);
     } catch (error) {
-      console.info("Evaluation failed:", request, error instanceof Error ? error.message : "unknown error");
+      const cause = error instanceof ProviderError ? String(error.status) : error instanceof Error ? error.name : "unknown";
+      failures[cause] = (failures[cause] ?? 0)+1;
+      failedFixtures.push({request, cause, issues:error instanceof ZodError
+        ? error.issues.map(({path,code}) => ({path,code})) : undefined});
     }
-    await new Promise(resolve => setTimeout(resolve, 10000));
+    if (row !== rows.at(-1)) await new Promise(resolve => setTimeout(resolve, 10000));
   }
-  console.info({ completed, fixtures:rows.length, matched, recalled, explicit, checkedFixtures, unexpectedChecklistItems, punctuationOnly,
-    medianValidatedLatencyMs:durations.sort((a,b)=>a-b)[Math.floor(durations.length/2)] });
+  durations.sort((a,b)=>a-b);
+  const middle = Math.floor(durations.length/2);
+  const summary = { date:new Date().toISOString(), model:process.env.GROQ_MODEL || "openai/gpt-oss-20b", language, evaluation, failures, spans, exact, leakage, completed, fixtures:rows.length, matched, recalled, explicit, checkedFixtures, unexpectedChecklistItems, punctuationOnly,
+    medianValidatedLatencyMs:completed ? (durations[middle]+durations[Math.floor((completed-1)/2)])/2 : null };
+  mkdirSync("test-results",{recursive:true});
+  writeFileSync("test-results/groq-"+language+"-"+variant+".json",JSON.stringify({summary,review,mismatches,failedFixtures},null,2));
+  console.info(summary);
+  expect(exact).toBe(spans);
+  expect(leakage).toBe(0);
   expect(completed).toBe(rows.length);
   expect(unexpectedChecklistItems - punctuationOnly).toBe(0);
   expect(recalled / explicit).toBeGreaterThanOrEqual(0.9);

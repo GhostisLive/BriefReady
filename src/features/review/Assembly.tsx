@@ -50,10 +50,11 @@ function ForkQuestion({text}: {text: string}) {
   </div>;
 }
 
-function Inspector({ piece, update }: { piece: Piece; update: Update }) {
+function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; update: Update }) {
   const {key, fork, reply} = piece;
   const value = piece.answerDraft ?? "";
   const [ack, setAck] = useState(false);
+  const pending = reply && /\b(?:undecided|not sure|not decided|haven[’']t decided|tbd|to be confirmed|don[’']t know)\b/i.test(reply.text);
   const conflict = piece.conflict || (reply && (piece.evidence.some(e => /\b(no|not|only|must|never|without|exclude|omit|disable|add|include|enable)\b|\d/i.test(e.quote)) || !!piece.deliverable || !!fork ||
     /\b(no|never|instead|exclude|omit|without|cancel|remove|not)\b/i.test(reply.text)));
   const question = piece.question || "What should change about " + piece.name + "?";
@@ -101,6 +102,7 @@ function Inspector({ piece, update }: { piece: Piece; update: Update }) {
           </>}
         </div>)}</div>
     </fieldset>}
+    {piece.revision && <p className="evidence"><b>Related client reply</b><br/>{piece.revision.question}<br/>{piece.revision.text}</p>}
     {piece.conflict && !reply && <strong role="alert">Conflicting request evidence. Check the highlighted wording before recording a reply.</strong>}
     {reply ? <div className={reply.reviewed ? "evidence accepted" : "evidence"}>
       <h3 role="status">{reply.reviewed ? "Reviewed client reply" : "Review evidence"}</h3>
@@ -117,15 +119,26 @@ function Inspector({ piece, update }: { piece: Piece; update: Update }) {
       {conflict && reply.reviewed && <p>Conflict check completed.</p>}
       {!reply.reviewed && <>
         {conflict && <label><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)}/> I checked the original and resolved any conflict.</label>}
-        <button disabled={!!conflict && !ack} className="primary fullwidth" onClick={() => update(key,{reply:{...reply, reviewed:true}})}>Accept reviewed reply</button>
+        {pending && <p role="status">This answer leaves a decision open. Reopen it when the client clarifies.</p>}
+        <button disabled={!!pending || (!!conflict && !ack)} className="primary fullwidth" onClick={() => update(key,{reply:{...reply, reviewed:true}})}>Accept reviewed reply</button>
       </>}
       <button className="link" onClick={() => {setAck(false); update(key,{answerDraft:reply.text, reply:undefined, reviewed:false});}}>Reopen this decision</button>
     </div> : <form onSubmit={e => {
       e.preventDefault();
-      if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,text:value,reviewed:false}});
+      if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,questionId:piece.questionId ?? key,affectedFindingIds:[key,...(piece.affected ?? [])],text:value,reviewed:false}});
     }}>
       {fork && <label className="replyLabel" htmlFor="client-answer">Client answer</label>}
       <textarea id="client-answer" className="answer" aria-label="Client answer" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
+      {pieces.length > 1 && <details>
+        <summary>Does this reply affect other decisions?</summary>
+        <p>Checked decisions reopen for separate review and leave the checklist.</p>
+        {pieces.filter(p=>p.key !== key).map(p=><label key={p.key} style={{display:"block"}}>
+          <input type="checkbox" checked={piece.affected?.includes(p.key) ?? false} onChange={e=>{
+            const ids=piece.affected ?? [];
+            update(key,{affected:e.target.checked ? [...ids,p.key] : ids.filter(id=>id!==p.key)});
+          }}/> {p.name}
+        </label>)}
+      </details>}
       <button className="primary fullwidth" disabled={!value.trim()}>Review client answer</button>
     </form>}
   </div>;
@@ -201,7 +214,7 @@ export default function Assembly({ project, answers, selected: active, select, u
             : <h2>{piece.question || piece.name}</h2>}
           {!piece.reply?.reviewed && (piece.edit || !piece.evidence.some(e => e.quote === piece.why)) &&
             <p className="rationale">{piece.edit ?? piece.why}</p>}
-          <Inspector key={selected} piece={piece} update={update}/>
+          <Inspector key={selected} pieces={project.pieces} piece={piece} update={update}/>
         </div>
         <div className="queue">
           <button type="button" className="link backToBoard" onClick={() => document.getElementById("decision-" + index)?.focus()}>

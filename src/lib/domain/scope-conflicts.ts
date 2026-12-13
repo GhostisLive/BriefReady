@@ -1,5 +1,5 @@
 type Directive = {
-  target: string; value: string; category: "scope" | "timing" | "preference";
+  target: string; value: string; category: "scope" | "constraint" | "timing" | "preference";
   question: string; start: number; end: number;
 };
 
@@ -9,14 +9,18 @@ export function scopeConflicts(text: string) {
     const clause = match[0].trim().replace(/[.!?;]$/, "").trim().toLowerCase();
     const span = {start:match.index + match[0].length - match[0].trimStart().length, end:match.index + match[0].trimEnd().length};
     const feature = /^(add|include|enable|exclude|omit|disable|no|do not (?:add|include|enable))\s+(.+)$/.exec(clause);
-    const date = /^(launch|ship|deliver) in (january|february|march|april|may|june|july|august|september|october|november|december)(?: instead)?$/.exec(clause);
+    const date = /^(launch|ship|deliver|design)(?: deadline)? (?:in|on|by) (january|february|march|april|may|june|july|august|september|october|november|december)(?: (\d{1,2}))?(?: instead)?$/.exec(clause);
+    const price = /^((?:[a-z]+ )?(?:budget|price))(?::| is)?\s*([₹$€£]?)\s*(\d[\d,]*)$/.exec(clause);
     const color = /^use (red|orange|yellow|green|blue|purple|pink|black|white|grey|gray|brown) only$/.exec(clause);
     if (feature) {
       directives.push({...span, category:"scope", target:"feature:"+feature[2],
         value:/^(add|include|enable)$/.test(feature[1]) ? "include" : "exclude",
         question:"Should the project include " + feature[2] + "?"});
+    } else if (price) {
+      directives.push({...span, category:"constraint", target:price[1], value:price[2]+price[3].replaceAll(",",""),
+        question:"Which "+price[1]+" is agreed?"});
     } else if (date) {
-      directives.push({...span, category:"timing", target:date[1], value:date[2], question:"Which delivery month is agreed?"});
+      directives.push({...span, category:"timing", target:date[1], value:date[2]+(date[3] ?? ""), question:"Which date is agreed for "+date[1]+"?"});
     } else if (color) {
       directives.push({...span, category:"preference", target:"color", value:color[1].replace("grey","gray"), question:"Which color should be used?"});
     } else if (/^(allow guests|require (login|sign-in) for everyone)$/.test(clause)) {
@@ -38,7 +42,15 @@ export function clarificationForQuote(source: string, start: number, end: number
     return {category:"scope" as const, question:"What functionality should the project include?"};
   }
   const sentence = source.slice(sentenceStart).split(/[.!?\n]/,1)[0].trim();
-  if (/^(?:let |allow )?(?:customers|patients|users|clients) (?:to |can )?book (?:an appointment|appointments)$/i.test(sentence)
+  if (/^(?:modern|simple)[.!?]?$/i.test(source.slice(start,end)))
+    return {category:"preference" as const, question:"Which examples or specific criteria should guide the design?"};
+  if (/^(?:asap|soon|quickly)[.!?]?$/i.test(source.slice(start,end)))
+    return {category:"timing" as const, question:"What exact delivery date is required?"};
+  if (/\bnext (?:mon|tues|wednes|thurs|fri|satur|sun)day\b/i.test(source.slice(start,end)))
+    return {category:"timing" as const, question:"What exact calendar date is intended?"};
+  if (/^if possible,?\s/i.test(sentence) || /\bif possible$/i.test(sentence))
+    return {category:"scope" as const, question:"Should “" + source.slice(start,end).slice(0,120) + "” be included in the initial scope?"};
+  if (/^(?:let |allow )?(?:customers|patients|users|clients) (?:to |can |should be able to )?book (?:an appointment|appointments)$/i.test(sentence)
       && !/\b(?:instant(?:ly)?|manual(?:ly)?|approv\w*|confirm\w*|request only)\b/i.test(source)) {
     return {
       category:"scope" as const, question:"What should happen after someone chooses a time?",
