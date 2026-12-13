@@ -14,8 +14,7 @@ No pilot results have been recorded. Use two comparable synthetic requests, each
 
 Time each run from reading the request through copying a brief, checklist and outstanding questions. Include inference time. Count completion only if the participant incorporates the reply, keeps missing details unresolved and omits unchosen alternatives. Record help and failures separately. Do not collect client text or participant names.
 
-| Anonymous ID | Order and request IDs | Manual seconds | App seconds | Unaided app completion | Errors or assistance |
-| --- | --- | --- | --- | --- | --- |
+Use the [session sheet](tests/e2e/pilot.md) for the prompts, assigned order, timing and feedback. Keep one local copy for all five sessions. Share only anonymous aggregate results and feedback with permission.
 
 Report unaided completions out of five. For participants who finish both tasks, report the paired sample size, both medians and 100 × (manual median − app median) / manual median. Report incomplete runs separately. Targets are four unaided completions and a 30% reduction. This is a small directional pilot.
 

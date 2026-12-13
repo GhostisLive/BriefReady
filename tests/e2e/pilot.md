@@ -13,6 +13,12 @@ Give the participant only the assigned prompt and the task. Use a blank document
 
 Stop at the final copy. Check that the brief reflects the reply, the launch date is unresolved and no speculative work entered the checklist. Record any assistance. If the participant stops early, record the failure and leave the completion time empty. Ask “What took the most effort?” and “Where did you hesitate?” Record anonymous wording only.
 
+## Recording and scoring
+
+Copy this file outside the repository. Record positive seconds for completed tasks and leave incomplete times blank. Enter **yes** for unaided success or **no** for assisted or incomplete app runs. Leave the success field blank until the session ends. The scripted client reply is part of the task. Navigation hints count as assistance. Avoid pipe characters in notes.
+
+Run `node tests/e2e/score-pilot.mjs ../pilot-local.md` from the repository root with the path to your copy. The calculator reports both targets only after all five sessions. Preserve participant comments separately from facilitator observations.
+
 | ID | First → second | Manual seconds | App seconds | Unaided app success | Errors, help or incomplete tasks | Feedback |
 | --- | --- | --- | --- | --- | --- | --- |
 | P1 | Manual A → App B | | | | | |

@@ -6,6 +6,80 @@ BriefReady turns a vague client request into evidence-linked requirements, focus
 
 **Status:** Paste a request for Groq analysis or draft manually. Review evidence and client replies before copying a checklist. Session data clears on refresh.
 
+## Run locally
+
+Use Node.js 22.13 or newer and npm. From the repository root, run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [BriefReady](http://localhost:3000). For a key-free walkthrough, select **Clinic website** under **Try an example**, then **Find the missing pieces**. Keep the sample unchanged to use the prepared response.
+
+### Live analysis
+
+1. Copy `.env.example` to `.env.local` if you do not already have one.
+2. Set `GROQ_API_KEY` on the server. The default `GROQ_MODEL` is `openai/gpt-oss-20b`. Keep the key out of source control and never use a `NEXT_PUBLIC_` prefix.
+3. Restart the development server. Paste your own request on **Request**. If an offline example is active, select **Use live analysis** first.
+
+Live requests send the pasted text to Groq. Remove sensitive details first. Check provider data settings before using real client material.
+
+## How it works
+
+| Stage | Implementation | Responsibility |
+| --- | --- | --- |
+| Request | [Workspace.tsx](src/features/review/Workspace.tsx) | React manages the draft, offline examples and session navigation. |
+| API | [POST /api/analyse](src/app/api/analyse/route.ts) | The Next.js route validates input, applies per-instance limits and returns errors the UI can act on. |
+| Extraction | [Groq adapter](src/lib/ai/groq.ts) | Requests structured findings and retries recoverable generation failures within a shared timeout. |
+| Evidence | [Domain validation](src/lib/domain/brief.ts) | Zod checks the draft structure, question links and quotation offsets against the source. |
+| Review | [Assembly.tsx](src/features/review/Assembly.tsx) | Users compare interpretations, edit questions and verify client replies against the original request. |
+| Export | [Project logic](src/features/review/project.ts) | Builds the editable brief, prioritised questions and selected deliverables checklist. |
+
+## Improvements to try
+
+- **Separate a feature from its implementation.** In the clinic example, choose instant reservation. Open the brief and verify that the tentative choice has not become a commitment.
+- **Review a clarification.** Enter “Collect preferred times. Reception will call to confirm.” Review the evidence, resolve any flagged conflict and accept the reply. Check that the launch date stays open.
+- **Prepare a handoff.** Preview the brief, select confirmed work and use **Copy everything**. The checklist preview uses boxes and the copied text uses Markdown. Budget and timing questions retain their original wording where available.
+
+## Limitations
+
+- One browser session holds the project. Copy your work before refreshing. Rebuilding an edited brief can replace manual changes.
+- Input is limited to 10,000 characters. Provider availability, quota and response quality vary. After a failed analysis, retry or draft manually from the retained request.
+- Exact quotations establish where wording came from. They cannot prove that the interpretation is right. Review missing decisions, conflicts and checklist suggestions before sharing.
+- Rate limits apply per server instance. A scaled deployment needs shared enforcement.
+
+## Verification
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+```
+
+Install Google Chrome for Playwright and leave port 3100 free. The browser suite starts the production build. To serve it yourself after building, run `npm start`.
+
+Optional live tests send synthetic text to Groq and consume quota. In PowerShell, after configuring the key and building, run
+
+```powershell
+$env:TEST_LIVE_GROQ = "1"
+npm run test:e2e -- --grep "live Groq"
+node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/live-evaluation.test.ts
+Remove-Item Env:TEST_LIVE_GROQ
+```
+
+## Five-person usability pilot
+
+**Pending recruitment.** No participant data has been recorded. Follow the [protocol](REVIEW-PILOT.md) and [session sheet](tests/e2e/pilot.md). The targets are four unaided completions out of five and a 30% reduction in median time versus manual drafting. The synthetic evaluations below measure extraction quality and latency separately.
+
+The [five-case synthetic example](tests/e2e/pilot-synthetic.md) demonstrates how the calculator handles assistance and incomplete tasks. All inputs are invented for testing. Run `node tests/e2e/score-pilot.mjs tests/e2e/pilot-synthetic.md` to reproduce the example.
+
+## Team
+
+Binary Beans · Rwitabrato Hanpal and Anushka Ghosh
+
 ## Screenshots
 
 Choose **Clinic website** from the offline examples to follow this walkthrough without an API key.
@@ -28,58 +102,6 @@ The contact form is in scope. Booking and the launch date stay open for review.
 
 ![Editable clinic brief showing one of three decisions covered and two still open](screenshots/brief.png)
 
-## Start here
-- [Product plan](product.md): scope, acceptance criteria, architecture, demo and evaluation targets.
-- [Agent guide](agent.md): implementation and evidence rules.
-- [Build checklist](docs/build-checklist.md): initial execution order.
-
-## Structure
-```text
-src/
-  app/api/analyse/    # Planned server endpoint
-  components/        # Source, findings, forks and export UI
-  features/review/   # Session state and review actions
-  lib/domain/        # Types, schemas, evidence and export logic
-  lib/ai/            # Server-only provider adapter and prompts
-  lib/server/        # Limits, timeout and rate-limit helpers
-public/              # Static assets
-fixtures/requests/   # Synthetic requests and expected labels
- tests/unit/         # Domain and validation tests
- tests/e2e/          # Browser workflows
- docs/               # Build checklist and evaluation evidence
-```
-
-## Development setup
-
-Use Node.js 24 and run `npm ci`, then `npm run dev`. Open http://localhost:3000.
-Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`.
-After building, run `npm run test:e2e` with Google Chrome installed. Unit tests exercise labelled synthetic requests and invalid drafts.
-
-Copy .env.example to .env.local when wiring inference. Set a server-only GROQ_API_KEY and verify the chosen GROQ_MODEL against provider availability. Never prefix secrets with NEXT_PUBLIC_. Do not commit .env.local.
-
-## Clinic demo
-
-1. Paste this synthetic request and select **Analyse**.
-
-   > Build a clinic website with a contact form. Let patients book appointments. No online payments. We have not decided on a launch date.
-
-2. Open the booking finding. Compare a staff-approved appointment request with an instantly confirmed reservation. Select a working interpretation and show that the checklist still excludes both possibilities.
-3. Record the client's reply on the booking finding.
-
-   > Show available times. Patients will call reception to book.
-
-4. Use the reply as the revised deliverable, check it against the highlighted evidence, and confirm the checked item. Copy the checklist. It should contain only the client's revised wording. Copy the full brief to show the payment constraint and unresolved launch date alongside it.
-
-## Team and provenance
-The supplied BriefReady proposal names Binary Beans and lists Rwitabrato Hanpal and Anushka Ghosh. CodeEncoders is the workspace directory name. Evaluation targets and proposed team responsibilities are documented in the product plan.
-
-To run the live synthetic smoke test, configure the server-only Groq key in
-`.env.local`, build, then run `TEST_LIVE_GROQ=1 npm run test:e2e`.
-
-For the live fixture evaluation, run
-`TEST_LIVE_GROQ=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/live-evaluation.test.ts`.
-It compares each validated draft with the fixture’s labelled status, category and evidence phrase. Explicit recall uses the 11 confirmed labels. The fixtures label one expected finding per request, so this score cannot establish the correctness of every additional model finding.
-
 ## Live extraction evaluation · 12 December 2026
 
 Groq `openai/gpt-oss-20b` processed the same 30 synthetic requests in each run. The fixture labels and evaluator were unchanged.
@@ -98,6 +120,6 @@ The [Round 1 progress audit and proposed Round 3 improvements](docs/round-progre
 
 ## Release check · 13 December 2026
 
-The latest local production build passed lint, type checking, 103 offline unit tests and 22 browser tests including a live API check. The standard Groq evaluation completed 30/30 synthetic requests, up from 29/30 in the preceding run. It matched all 30 labels, recalled 11/11 explicit requirements and verified 31/31 source spans. Review found no unsupported claims among 16 confirmations. No fork alternatives leaked into confirmed exports. Median validated latency was 1,013.5 ms.
+The local production build tested on 13 December passed lint, type checking, 103 offline unit tests and 22 browser tests including a live API check. The standard Groq evaluation completed 30/30 synthetic requests, up from 29/30 in the preceding run. It matched all 30 labels, recalled 11/11 explicit requirements and verified 31/31 source spans. Review found no unsupported claims among 16 confirmations. No fork alternatives leaked into confirmed exports. Median validated latency was 1,013.5 ms.
 
 Use the [three-minute clinic demo](tests/e2e/demo.md) for a repeatable walkthrough. It uses prepared data. The evaluation above used live inference on development fixtures. Public deployment and physical phone checks remain unverified.
