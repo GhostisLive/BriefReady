@@ -1,10 +1,62 @@
-# BriefReady
+# 📝 BriefReady
 
-A clearer brief, before work begins.
+A clearer client brief, before work begins.
+
+<p align="center">
+  <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" /></a>
+  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white" alt="React 19" /></a>
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="Strict TypeScript" />
+  <img src="https://img.shields.io/badge/Node-%3E%3D22.13-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js >=22.13" />
+  <img src="https://img.shields.io/badge/tests-vitest%20%7C%20playwright-7e22ce?style=flat-square" alt="vitest and Playwright" />
+  <a href="../../pulls"><img src="https://img.shields.io/badge/PRs-welcome-2ea44f?style=flat-square" alt="PRs welcome" /></a>
+</p>
+
+<p align="center">
+  <img src="screenshots/request.png" width="720" alt="The request screen with the clinic website example loaded" />
+</p>
 
 BriefReady turns a vague client request into evidence-linked requirements, focused clarification questions and an editable brief. Scope Forks expose alternative meanings before they become accidental commitments.
 
 **Status:** Paste a request for Groq analysis or draft manually. Review evidence and client replies before copying a checklist. Session data clears on refresh.
+
+## Why evidence first
+
+A client request is a contract in the making. When "book appointments" quietly becomes "instant confirmation," work starts on the wrong thing. BriefReady treats every requirement as a quotation tied to an exact span of the client's own words, every ambiguity as an open question, and every alternative meaning as a fork the client must choose. You don't write the brief from memory — you verify it against what the client actually said.
+
+## The rules of the brief
+
+Like any good working document, BriefReady answers to what you need from it:
+
+| you want | you do |
+|---|---|
+| every line traced back to the client's words | Paste the request and inspect the quoted evidence beside each finding |
+| alternative meanings to stay open, not become commitments | Compare Scope Forks side by side; select only what the client confirms |
+| a clarification the client actually gave | Paste their exact words, review them against the request, then accept |
+| a handoff checklist without speculative work | Copy confirmed deliverables only; optional and disputed items stay out |
+| confidence the analysis isn't inventing sources | Every finding carries exact quotation offsets verified against the source |
+| to walk through it without an API key | Select **Clinic website** under **Try an example** for a prepared demo |
+
+## Gallery
+
+Same request, three moments in the review:
+
+<p align="center">
+  <img src="screenshots/request.png" width="720" alt="1 · Read the request — the clinic website example" />
+</p>
+
+**1. Read the request.** The clinic wants a contact form and appointment booking. What happens after a patient picks a time?
+
+<p align="center">
+  <img src="screenshots/review.png" width="720" alt="2 · Compare booking options — Scope Fork with both options unselected" />
+</p>
+
+**2. Compare booking options.** The Scope Fork highlights the client's words and asks whether staff confirm each request or patients reserve a slot immediately.
+
+<p align="center">
+  <img src="screenshots/brief.png" width="720" alt="3 · Preview the brief — one decision covered, two still open" />
+</p>
+
+**3. Preview the brief.** The contact form is in scope. Booking and the launch date stay open for review.
 
 ## Run locally
 
@@ -28,7 +80,7 @@ Live requests send the pasted text to Groq. Remove sensitive details first. Chec
 ## How it works
 
 | Stage | Implementation | Responsibility |
-| --- | --- | --- |
+|---|---|---|
 | Request | [Workspace.tsx](src/features/review/Workspace.tsx) | React manages the draft, offline examples and session navigation. |
 | API | [POST /api/analyse](src/app/api/analyse/route.ts) | The Next.js route validates input, applies per-instance limits and returns errors the UI can act on. |
 | Extraction | [Groq adapter](src/lib/ai/groq.ts) | Requests structured findings and retries recoverable generation failures within a shared timeout. |
@@ -39,8 +91,12 @@ Live requests send the pasted text to Groq. Remove sensitive details first. Chec
 ## Improvements to try
 
 - **Separate a feature from its implementation.** In the clinic example, choose instant reservation. Open the brief and verify that the tentative choice has not become a commitment.
-- **Review a clarification.** Enter “Collect preferred times. Reception will call to confirm.” Review the evidence, resolve any flagged conflict and accept the reply. Check that the launch date stays open.
+- **Review a clarification.** Enter "Collect preferred times. Reception will call to confirm." Review the evidence, resolve any flagged conflict and accept the reply. Check that the launch date stays open.
 - **Prepare a handoff.** Preview the brief, select confirmed work and use **Copy everything**. The checklist preview uses boxes and the copied text uses Markdown. Budget and timing questions retain their original wording where available.
+
+## What you can trust
+
+Every finding in the brief points at an exact span of the client's text, and the offsets are re-checked against the source before anything is shown. An analysis that cannot ground a finding is rejected rather than guessed at. Fork alternatives never leak into confirmed exports. Nothing in the brief becomes a commitment until you — or the client — review and accept it.
 
 ## Limitations
 
@@ -70,38 +126,6 @@ node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/live-ev
 Remove-Item Env:TEST_LIVE_GROQ
 ```
 
-## Five-person usability pilot
-
-**Pending recruitment.** No participant data has been recorded. Follow the [protocol](REVIEW-PILOT.md) and [session sheet](tests/e2e/pilot.md). The targets are four unaided completions out of five and a 30% reduction in median time versus manual drafting. The synthetic evaluations below measure extraction quality and latency separately.
-
-The [five-case synthetic example](tests/e2e/pilot-synthetic.md) demonstrates how the calculator handles assistance and incomplete tasks. All inputs are invented for testing. Run `node tests/e2e/score-pilot.mjs tests/e2e/pilot-synthetic.md` to reproduce the example.
-
-## Team
-
-Binary Beans · Rwitabrato Hanpal and Anushka Ghosh
-
-## Screenshots
-
-Choose **Clinic website** from the offline examples to follow this walkthrough without an API key.
-
-### 1. Read the request
-
-The clinic wants a contact form and appointment booking. What happens after a patient picks a time?
-
-![The request screen with the clinic website example loaded](screenshots/request.png)
-
-### 2. Compare booking options
-
-The Scope Fork highlights the client's words and asks whether staff should confirm each request or patients should be able to reserve a slot immediately.
-
-![Review screen showing the highlighted booking request and both options unselected](screenshots/review.png)
-
-### 3. Preview the brief
-
-The contact form is in scope. Booking and the launch date stay open for review.
-
-![Editable clinic brief showing one of three decisions covered and two still open](screenshots/brief.png)
-
 ## Live extraction evaluation · 12 December 2026
 
 Groq `openai/gpt-oss-20b` processed the same 30 synthetic requests in each run. The fixture labels and evaluator were unchanged.
@@ -123,3 +147,13 @@ The [Round 1 progress audit and proposed Round 3 improvements](docs/round-progre
 The local production build tested on 13 December passed lint, type checking, 103 offline unit tests and 22 browser tests including a live API check. The standard Groq evaluation completed 30/30 synthetic requests, up from 29/30 in the preceding run. It matched all 30 labels, recalled 11/11 explicit requirements and verified 31/31 source spans. Review found no unsupported claims among 16 confirmations. No fork alternatives leaked into confirmed exports. Median validated latency was 1,013.5 ms.
 
 Use the [three-minute clinic demo](tests/e2e/demo.md) for a repeatable walkthrough. It uses prepared data. The evaluation above used live inference on development fixtures. Public deployment and physical phone checks remain unverified.
+
+## Five-person usability pilot
+
+**Pending recruitment.** No participant data has been recorded. Follow the [protocol](REVIEW-PILOT.md) and [session sheet](tests/e2e/pilot.md). The targets are four unaided completions out of five and a 30% reduction in median time versus manual drafting. The synthetic evaluations below measure extraction quality and latency separately.
+
+The [five-case synthetic example](tests/e2e/pilot-synthetic.md) demonstrates how the calculator handles assistance and incomplete tasks. All inputs are invented for testing. Run `node tests/e2e/score-pilot.mjs tests/e2e/pilot-synthetic.md` to reproduce the example.
+
+## Team
+
+Binary Beans · Rwitabrato Hanpal and Anushka Ghosh
