@@ -8,6 +8,17 @@ export function scopeConflicts(text: string) {
   for (const match of text.matchAll(/[^.!?;\n]+[.!?;]?/g)) {
     const clause = match[0].trim().replace(/[.!?;]$/, "").trim().toLowerCase();
     const span = {start:match.index + match[0].length - match[0].trimStart().length, end:match.index + match[0].trimEnd().length};
+    if (!/^(?:sample|example|placeholder|mockup|the mockup)\b/.test(clause)) {
+      for (const part of clause.split(/,?\s+(?:but|yet|however)\s+/)) {
+        const guest = /^(?:visitors|customers|users|guests) (?:can|should be able to|must be able to) (?:book|reserve|buy) tickets without (?:creating an account|an account|logging in|signing in)$/.test(part);
+        const login = /^(?:everyone|all users|visitors|customers|users) must (?:log in|sign in|create an account) (?:before|to) (?:complet\w+ (?:a |the |their )?(?:reservation|booking|purchase)|book tickets|checkout)$/.test(part);
+        if (guest || login) {
+          const start = span.start + clause.indexOf(part);
+          directives.push({start,end:start+part.length,category:"scope",target:"ticket access",
+            value:guest ? "guest" : "login",question:"Can guests complete a ticket reservation, or must everyone sign in first?"});
+        }
+      }
+    }
     const feature = /^(add|include|enable|exclude|omit|disable|no|do not (?:add|include|enable))\s+(.+)$/.exec(clause);
     const date = /^(launch|ship|deliver|design)(?: deadline)? (?:in|on|by) (january|february|march|april|may|june|july|august|september|october|november|december)(?: (\d{1,2}))?(?: instead)?$/.exec(clause);
     const price = /^((?:[a-z]+ )?(?:budget|price))(?::| is)?\s*([₹$€£]?)\s*(\d[\d,]*)$/.exec(clause);
@@ -43,7 +54,8 @@ export function clarificationForQuote(source: string, start: number, end: number
     return {category:"scope" as const, question:"What functionality should the project include?"};
   }
   const sentence = source.slice(sentenceStart).split(/[.!?\n]/,1)[0].trim();
-  if (/^(?:modern|simple)[.!?]?$/i.test(source.slice(start,end)))
+  if (/^(?:modern|simple|energetic|premium)[.!?]?$/i.test(source.slice(start,end)) ||
+      /^make (?:it|the (?:site|website|design|app)) (?:look )?(?:modern|simple|energetic|premium)$/i.test(sentence))
     return {category:"preference" as const, question:"Which examples or specific criteria should guide the design?"};
   if (/^(?:asap|soon|quickly)[.!?]?$/i.test(source.slice(start,end)))
     return {category:"timing" as const, question:"What exact delivery date is required?"};

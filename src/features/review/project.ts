@@ -2,9 +2,11 @@ import { checklistWording, parseDraft } from "../../lib/domain/brief";
 import { fixture, sample } from "./example";
 
 export type Piece = {
+  category?: ReturnType<typeof parseDraft>["findings"][number]["category"];
+  development?: boolean;
   findingDraft?: string;
   answerDraft?: string;
-  statement?: string; deliverable?: boolean; preference?: boolean; reviewed?: boolean; conflict?: boolean;
+  statement?: string; deliverable?: boolean; constraint?: boolean; preference?: boolean; reviewed?: boolean; conflict?: boolean;
   fork?: ReturnType<typeof parseDraft>["findings"][number]["fork"];
   selection?: string; edit?: string;
   questionId?: string;
@@ -54,23 +56,72 @@ export const examples = [
     }),
 ];
 
+function findingTitle(f: ReturnType<typeof parseDraft>["findings"][number]) {
+  const topic = f.topic?.trim() || f.category;
+  const labels: Record<string,string> = {
+    acceptance:"Criteria for sign-off", scope:"First-release features", timing:"Delivery schedule",
+    delivery:"Target delivery date", dependencies:"Content and system access",
+    dependency:"Content and system access", assets:"Client-supplied assets", content:"Content ownership",
+    budget:"Project budget", preference:"Visual direction", constraint:"Project limits",
+  };
+  const generic = /^(project|deliverables?|project scope)$/i.test(topic);
+  const wording = generic ? f.evidence[0]?.quote || "Required deliverables" : topic;
+  const clean = wording.trim().replace(/[.!?]+$/, "");
+  if (Object.hasOwn(labels,clean.toLowerCase())) return labels[clean.toLowerCase()];
+  const repeatsSource = f.statement.toLowerCase().startsWith(clean.toLowerCase());
+  if (repeatsSource && f.category === "timing") return f.status === "confirmed" ? "Delivery date" : "Target delivery window";
+  if (repeatsSource && f.category === "preference") return "Visual direction";
+  if (repeatsSource && f.category === "constraint" && /budget/i.test(clean)) return "Project budget";
+  const subject = clean
+    .replace(/^(?:we (?:need|want)|please|(?:visitors|customers|patients|users|members) (?:should be able to|can)) /i,"")
+    .replace(/^(?:build|create|add|include|show|display|publish|view) /i,"")
+    .replace(/^(?:an?|the) /i,"");
+  const booking = /^(?:(?:let|allow) \w+ (?:to )?)?book (classes|workshops|courses|appointments)$/i.exec(subject);
+  if (booking) return booking[1].replace(/(class)es$|s$/i,"$1").replace(/^./,c=>c.toUpperCase()) + " booking";
+  if (/^(?:register|sign up) for classes$/i.test(subject)) return "Class registration";
+  const title = (subject || clean || f.category).replace(/^./,c=>c.toUpperCase());
+  return title.length <= 48 ? title : title.slice(0,48).replace(/\s+\S*$/,"") + "…";
+}
+
 export function liveProject(source: string, response: unknown): Project {
   const data = parseDraft([{ id: "request", kind: "request", text: source }], response);
   if (!data.findings.length) throw new Error("No project decisions were found. Add more detail and try again.");
+  const event = /^(?:hi,? )?(?:we['’]re|we are) organi[sz]ing (?:an? )?(?:[\w-]+ ){0,4}?((?:music |film |food |art )?(?:festival|concert|conference|event)) and need a website\b/i.exec(source.trim());
   return {
-    title: data.findings.find(f=>f.status==="confirmed" && f.category==="deliverable" &&
+    title: event ? event[1].replace(/\b\w/g,letter=>letter.toUpperCase()) + " Website" : data.findings.find(f=>f.status==="confirmed" && f.category==="deliverable" &&
       f.statement.length <= 64 && !f.statement.includes("\n"))?.statement.replace(/[.!?]$/, "") || "Client project", overview: source, source, demo: false,
-    pieces: data.findings.map(f => ({
+    pieces: data.findings.map(f => {
+      const question = data.questions.find(q => q.id === f.questionId);
+      const name = findingTitle(f);
+      return {
       key: "finding-" + f.id, questionId:f.questionId ?? undefined, statement: f.statement, fork: f.fork, conflict: f.conflict, deliverable: f.category === "deliverable",
-      preference: (data.questions.find(q => q.id === f.questionId)?.category ?? f.category) === "preference", name: f.topic || f.category, type: f.status,
-      evidence: f.evidence, why: f.statement, question: data.questions.find(q => q.id === f.questionId)?.text,
-    })),
+      constraint: f.category === "constraint" && f.status === "confirmed",
+      category:f.category, preference: (question?.category ?? f.category) === "preference", name, type: f.status,
+      development: /\b(?:alerts?|notification (?:routing|channel)|file format|implementation|delivery channel|sorting|pagination)\b/i.test(name)
+        || (f.category === "scope" && /^(?:how|where|who should receive)\b/i.test(question?.text ?? "")),
+      evidence: f.evidence, why: f.statement, question: question?.text,
+      };
+    }),
   };
 }
 
 export const unanswered = (p: Piece, answers: Answers) => p.type !== "confirmed" && !answers[p.key];
+export const priorities = ["Estimation blockers", "Development decisions", "Preferences"] as const;
+
+export function priority(p: Piece) {
+  if (p.conflict || p.fork) return priorities[0];
+  if (p.preference) return priorities[2];
+  if (p.development) return priorities[1];
+  return priorities[0];
+}
+
+export function blockerProgress(open: Piece[]) {
+  const count = open.filter(p=>priority(p)===priorities[0]).length;
+  return count === 1 ? "1 estimation blocker left" : count + " estimation blockers left";
+}
+
 export function openQuestions(pieces: Piece[], answers: Answers) {
-  return pieces.filter(p => unanswered(p, answers)).sort((a,b) => Number(!!a.preference) - Number(!!b.preference));
+  return pieces.filter(p => unanswered(p, answers)).sort((a,b) => priorities.indexOf(priority(a)) - priorities.indexOf(priority(b)));
 }
 
 export function candidate(p: Piece) {
@@ -102,29 +153,40 @@ export function checklist(pieces: Piece[]) {
     .map(p => "- [ ] " + candidate(p)).join("\n");
 }
 
-export const questions = (pieces: Piece[]) => pieces.map((p,i) => (i+1) + ". " + p.question).join("\n");
+function groupedQuestions(pieces: Piece[], render: (p: Piece, i: number) => string) {
+  return pieces.map((p,i) => {
+    const heading = !i || priority(pieces[i-1]) !== priority(p) ? priority(p) + "\n" : "";
+    return heading + render(p,i);
+  }).join("\n\n");
+}
+
+export const questions = (pieces: Piece[]) => groupedQuestions(pieces,(p,i) => (i+1) + ". " + p.question);
 
 export function compose(project: Project, answers: Answers) {
   const open = openQuestions(project.pieces, answers);
   const confirmed = project.pieces.filter(p => p.type === "confirmed");
   const answered = project.pieces.filter(p => answers[p.key]);
-  const scope = confirmed.map(p => {
+  const constraints = confirmed.filter(p => p.constraint).map(p => "• " + p.statement);
+  const scope = confirmed.filter(p => !p.constraint).map(p => {
     const quotes = p.evidence.map(e => "“" + e.quote + "”").join(" ");
     return `• ${p.name}\n  ${quotes}`;
   });
   const replies = answered.map(p => `• ${p.name} — ${answers[p.key]}`);
-  const decisions = open.map((p, i) =>
-    `${i + 1}. ${p.name}${p.edit ? " (draft: " + p.edit + ")" : ""} — To be confirmed\n   ${p.question}`
-  );
+  const decisions = groupedQuestions(open, (p, i) => {
+    const context = p.category === "timing" || p.category === "constraint" || /budget|deadline/i.test(p.name)
+      ? p.evidence.map(e => "   Client wording — “" + e.quote + "”\n").join("") : "";
+    return `${i + 1}. ${p.name}${p.edit ? " (draft: " + p.edit + ")" : ""} — To be confirmed\n${context}   ${p.question}`;
+  });
   return [
     project.demo ? `${project.title} — Project brief\nDraft for review` : "Project brief\nDraft for review",
     project.demo ? "Project overview" : "Original request",
     project.overview,
     "Confirmed scope",
     scope.join("\n\n") || "No scope confirmed yet.",
+    ...(constraints.length ? ["Confirmed constraints", constraints.join("\n")] : []),
     ...(replies.length ? ["Client answers", replies.join("\n")] : []),
     "Open decisions and client questions",
-    decisions.join("\n\n") || "All tracked questions have been answered.",
+    decisions || "All tracked questions have been answered.",
   ].join("\n\n");
 }
 

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Assembly from "./Assembly";
-import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions } from "./project";
+import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions, blockerProgress, priorities } from "./project";
 
 type Screen = "Request" | "Review" | "Brief";
 
@@ -66,7 +66,7 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
       setProject(next);
       setManual(null);
       setStale(false);
-      setSelected((next.pieces.find(p => p.type !== "confirmed") || next.pieces[0]).key);
+      setSelected((openQuestions(next.pieces,{})[0] || next.pieces[0]).key);
       navigate("Review");
     } catch (error) {
       setFailed(true);
@@ -127,7 +127,12 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
     {screen === "Request" && <div className="intake">
       <section><h1>Every project<br/>has missing<br/><span className="accent">pieces.</span></h1>
         <p className="intro">Paste a client request. Get a draft brief with confirmed work, missing details and questions to ask.</p>
-        <div className="previewtiles" aria-hidden="true"/>
+        <div className="previewtiles" aria-hidden="true">
+          <span className="scopePiece"/>
+          <span className="middlePiece"/>
+          <span className="clockPiece"/>
+          <span className="questionPiece"/>
+        </div>
       </section>
       <form className="paper" onSubmit={e => { e.preventDefault(); void submit(); }}>
         <div className="flex"><label htmlFor="request" className="mono">01 / CLIENT REQUEST</label><select aria-label="Offline example" disabled={busy} value={sample?.title ?? ""} onChange={event => {
@@ -165,6 +170,7 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
         {pieces.length ? <div className="briefProgress">
           <progress aria-label="Decisions covered" value={pieces.length-open.length} max={pieces.length}/>
           <span>{pieces.length-open.length} of {pieces.length} decisions covered</span>
+          <strong>{blockerProgress(open)}</strong>
           {open.length > 0 && <button className="link" onClick={() => { setSelected(open[0].key); navigate("Review"); }}>
             Review {open.length} open decision{open.length === 1 ? "" : "s"} →
           </button>}
@@ -178,7 +184,15 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
         </div>
       </div>
       <div className="rule"/><article hidden={!preview} className="draftPreview">{draft.split("\n").map((line,i) => {
-        if (["Project overview","Original request","Confirmed scope","Client answers","Open decisions and client questions","Client questions"].includes(line)) return <h2 key={i}>{line}</h2>;
+        if (priorities.some(label=>label===line)) return <h3 key={i}>{line}</h3>;
+        if (line.startsWith("• ")) return <div className="briefItem" key={i}>{line.slice(2)}</div>;
+        const decision = /^(\d+)\. (.+) — To be confirmed$/.exec(line);
+        if (decision) return <div className="briefDecision" key={i}>
+          <strong>{decision[1]}. {decision[2]}</strong>
+          <mark className="active">To be confirmed</mark>
+        </div>;
+        if (/^\s+(?:“|Client wording —)/.test(line)) return <div key={i} className="evidenceLine">{line}</div>;
+        if (["Project overview","Original request","Confirmed scope","Confirmed constraints","Client answers","Open decisions and client questions","Client questions"].includes(line)) return <h2 key={i}>{line}</h2>;
         return <div key={i}>{line.split(/(To be confirmed)/g).map((part,j) => part === "To be confirmed" ? <mark key={j} className="active">{part}</mark> : part)}</div>;
       })}</article>
       {!preview && <textarea id="brief" ref={editor} value={draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}</div>

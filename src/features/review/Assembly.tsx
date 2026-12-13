@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Answers, Piece, Project, openQuestions, unanswered } from "./project";
+import { Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
 
 function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
   const spans = [...piece.evidence].sort((a,b) => a.start-b.start);
@@ -106,6 +106,9 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
     {piece.conflict && !reply && <strong role="alert">Conflicting request evidence. Check the highlighted wording before recording a reply.</strong>}
     {reply ? <div className={reply.reviewed ? "evidence accepted" : "evidence"}>
       <h3 role="status">{reply.reviewed ? "Reviewed client reply" : "Review evidence"}</h3>
+      <p className="replyGuide">{reply.reviewed
+        ? "Accepted for the brief. Reopen this decision if the client changes their answer."
+        : "Step 2 of 2 · Check the reply against the request. Accept it only if it resolves this decision."}</p>
       {reply.question !== piece.question && <p>{reply.question}</p>}
       {!reply.reviewed && <p><b>Original request</b><br/>{piece.evidence.map(e => e.quote).join(" / ") || "No quoted requirement"}</p>}
       {!reply.reviewed && meaning && <p><b>Tentative selection</b><br/>{meaning}</p>}
@@ -127,8 +130,9 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       e.preventDefault();
       if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,questionId:piece.questionId ?? key,affectedFindingIds:[key,...(piece.affected ?? [])],text:value,reviewed:false}});
     }}>
-      {fork && <label className="replyLabel" htmlFor="client-answer">Client answer</label>}
-      <textarea id="client-answer" className="answer" aria-label="Client answer" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
+      <label className="replyLabel" htmlFor="client-answer">Client answer</label>
+      <p id="reply-guide" className="replyGuide">Step 1 of 2 · Paste the client’s exact words. You’ll review them before adding them to the brief.</p>
+      <textarea id="client-answer" className="answer" aria-describedby="reply-guide" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
       {pieces.length > 1 && <details>
         <summary>Does this reply affect other decisions?</summary>
         <p>Checked decisions reopen for separate review and leave the checklist.</p>
@@ -150,17 +154,20 @@ export default function Assembly({ project, answers, selected: active, select, u
 }) {
   const { pieces } = project;
   const [filter, setFilter] = useState("All");
-  const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Compare meanings"];
+  const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Compare meanings", ...priorities];
+  const pending = openQuestions(pieces, answers);
   function matches(p: Piece, label: string) {
     if (label === "All") return true;
+    if (label === priority(p)) return unanswered(p,answers);
     if (label === "Compare meanings") return !!p.fork && !p.reply?.reviewed;
     return p.reply?.reviewed ? label === "Reviewed replies" : p.type === label.toLowerCase();
   }
-  const visible = pieces.filter(p => matches(p,filter));
+  const grouped = pieces.length >= 12 && filter === "All";
+  const visible = grouped ? [...pending,...pieces.filter(p=>!unanswered(p,answers))] : pieces.filter(p => matches(p,filter));
+  const group = (p: Piece) => unanswered(p,answers) ? priority(p) : "Covered decisions";
   const selected = visible.find(p => p.key === active)?.key ?? visible[0]?.key;
   const index = pieces.findIndex(p => p.key === selected);
   const piece = pieces[index];
-  const pending = openQuestions(pieces, answers);
   const queue = pending.filter(p => visible.includes(p));
   const position = queue.findIndex(p => p.key === selected);
   function moveTo(target: Piece) {
@@ -176,6 +183,7 @@ export default function Assembly({ project, answers, selected: active, select, u
     <div className="reviewheading">
       <div>
         <h1>{project.title}</h1>
+        <strong aria-live="polite">{blockerProgress(pending)}</strong>
         <p>{open ? `${open} of ${pieces.length} decisions still need clarification.` : "All tracked decisions are covered."}</p>
       </div>
       <button className="primary" onClick={brief}>Open project brief →</button>
@@ -194,17 +202,19 @@ export default function Assembly({ project, answers, selected: active, select, u
         <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length}/>
         <span>{pieces.length-open} of {pieces.length}</span></div>
         {!visible.length && <button className="outline" onClick={() => setFilter("All")}>No matching decisions · Show all</button>}
-        <div className="board">{visible.map(p => {
+        <div className="board">{visible.map((p,i) => {
           const answer = answers[p.key];
           const empty = unanswered(p,answers);
           const classes = ["piece", !empty && !answer && "confirmed", empty && "empty", empty && p.type, answer && "resolved", p.key === selected && "selected"].filter(Boolean).join(" ");
-          return <button key={p.key} id={"decision-" + pieces.indexOf(p)} className={classes} aria-pressed={p.key === selected} aria-controls="inspector" onClick={() => {
+          return <Fragment key={p.key}>
+          {grouped && (!i || group(p)!==group(visible[i-1])) && <h3 className="decisionGroup">{group(p)}</h3>}
+          <button id={"decision-" + pieces.indexOf(p)} className={classes} aria-pressed={p.key === selected} aria-controls="inspector" onClick={() => {
             moveTo(p);
           }}>
             <span className="mono">{number(pieces.indexOf(p))} / {answer ? "REVIEWED CLIENT ANSWER" : p.conflict ? "CONFLICT" : p.reply ? "REVIEW REPLY" : p.type.toUpperCase()}{p.fork && !answer && " · SCOPE FORK"}</span>
-            <strong>{p.name}</strong>
+            <strong>{p.constraint && !answer ? "Constraint · " : ""}{p.name}</strong>
             <small>{answer || p.evidence.map(e => "“"+e.quote+"”").join(" · ") || "Not provided"}</small>
-          </button>;
+          </button></Fragment>;
         })}</div>
       </section>
       {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}><h2>Original request</h2><SourceQuote project={project} piece={piece}/>
@@ -228,10 +238,12 @@ export default function Assembly({ project, answers, selected: active, select, u
       </aside>}
       <section className="questionList" aria-label="Client questions">
         {!!open && <details className="reviewtools questions"><summary>Edit client questions <span>{open} open</span></summary>
-          {pending.map(p => <label key={p.key}>{p.preference ? "Preference" : "Blocker"} · {p.name}
+          {pending.map((p,i) => <Fragment key={p.key}>
+            {(!i || priority(pending[i-1]) !== priority(p)) && <h3 className="decisionGroup">{priority(p)}</h3>}
+            <label>{p.name}
             <textarea className="answer" value={p.question ?? ""} maxLength={500} onChange={e => update(p.key,{question:e.target.value})}
               onBlur={e => {if (!e.target.value.trim()) update(p.key,{question:"Could you clarify " + p.name + "?"});}}/>
-          </label>)}
+          </label></Fragment>)}
         </details>}
         <div className="actions flex"><button className="outline" disabled={!open} onClick={copy}>Copy open questions</button><span role="status">{notice}</span></div>
       </section>

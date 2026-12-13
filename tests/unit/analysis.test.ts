@@ -99,6 +99,12 @@ it("discards spurious evidence for missing details", async () => {
   expect((await analyse("Sample text: hello.")).findings[0].evidence).toEqual([]);
 });
 
+it("restores sentence-initial capitalization from unique evidence", async () => {
+  provider([explicit("show the schedule")]);
+  const draft = await analyse("Hello. Show the schedule.");
+  expect(draft.findings[0].evidence[0]).toMatchObject({quote:"Show the schedule.",start:7,end:25});
+});
+
 it("restores sentence punctuation from the actual span", async () => {
   provider([explicit("Publish a menu")]);
   const text = "Welcome. Publish a menu!";
@@ -161,6 +167,72 @@ it("keeps booking mechanics and conditional features open even with shortened ev
 it("rejects empty extraction after regeneration", async () => {
   provider([]);
   await expect(analyse("Website")).rejects.toThrow();
+});
+
+it("separates registration, launch exclusions and design from a merged provider response", async () => {
+  const {liveProject,checklist,compose} = await import("../../src/features/review/project");
+  const actions = "We need a website for our fitness studio. Visitors should be able to view class schedules and sign up for classes.";
+  const payments = "We may add membership payments later, but payments are not needed for launch.";
+  const style = "It should look energetic, and we need to know when someone cancels a booking.";
+  const text = [actions,payments,style].join(" ");
+  provider([{...explicit(actions),topic:"Website self-management"},explicit(payments),explicit(style)]);
+  const project = liveProject(text,await analyse(text));
+  const brief = compose(project,{});
+  expect(brief).not.toMatch(/self-management/i);
+  expect(brief).toContain("Confirmed constraints\n\n• payments are not needed for launch");
+  expect(project.pieces.some(p=>p.fork && p.type==="unclear")).toBe(true);
+  expect(project.pieces.filter(p=>p.type==="unclear").map(p=>p.statement).join(" ")).toMatch(/may add.*energetic/);
+  const work = checklist(project.pieces.map(p=>({...p,reviewed:true})));
+  expect(work).toMatch(/view class schedules/);
+  expect(work).toMatch(/sign up for classes/);
+  expect(work).toMatch(/cancels a booking/);
+  expect(work).not.toMatch(/payments|energetic/);
+});
+
+it("separates concrete actions from a merged style finding and launch constraint", async () => {
+  const text = "Create a school website. Show course schedules. No student accounts. Launch by 6 June 2027. Make it simple.";
+  provider([{...explicit(text),topic:"Style",category:"preference",status:"unclear",question:"What style?"}]);
+  const draft = await analyse(text);
+  expect(draft.findings.filter(f=>f.status==="confirmed").map(f=>f.category))
+    .toEqual(["deliverable","deliverable","constraint","timing"]);
+  expect(draft.findings.find(f=>f.category==="preference")).toMatchObject({status:"unclear",statement:"Make it simple."});
+});
+
+it("treats a subjective visual request as a preference", async () => {
+  provider([{...explicit("Make it modern."),category:"acceptance"}]);
+  expect((await analyse("Make it modern.")).findings[0]).toMatchObject({status:"unclear",category:"preference"});
+});
+
+it("separates a calendar from class booking and preserves a preferred month", async () => {
+  const actions = "We need a website for our pottery studio. Show the workshop calendar. Let visitors book classes.";
+  const timing = "We prefer to launch in April.";
+  provider([{...explicit(actions),topic:"Project"},explicit("April")]);
+  const draft = await analyse(actions + " " + timing);
+  const confirmed = draft.findings.filter(f=>f.status==="confirmed").map(f=>f.statement);
+  expect(confirmed).toEqual(actions.split(/(?<=\.) /));
+  expect(draft.findings.find(f=>f.fork)?.statement).toBe("Let visitors book classes.");
+  expect(draft.findings.find(f=>f.category==="timing")).toMatchObject({status:"unclear",statement:timing});
+});
+
+it("keeps ticket access conflicts out of festival deliverables and recovers independent decisions", async () => {
+  const {liveProject,compose,checklist} = await import("../../src/features/review/project");
+  const site = "Hi, we’re organising a three-day music festival and need a website where visitors can explore the artist lineup, check event schedules and reserve tickets.";
+  const access = "Visitors should be able to book tickets without creating an account, but everyone must log in before completing a reservation.";
+  const assets = "Our marketing team will provide artist photographs and descriptions, but we haven't decided who will create the promotional videos.";
+  const updates = "We also need an easy way to update schedules ourselves and notify attendees whenever an event is cancelled.";
+  const text = [site,access,assets,updates].join(" ");
+  provider([site,access,assets,updates].map(quote=>({...explicit(quote),topic:"Project"})));
+  const project = liveProject(text,await analyse(text));
+  expect(project.title).toBe("Music Festival Website");
+  const conflict = project.pieces.find(p=>p.conflict);
+  expect(conflict?.type).toBe("unclear");
+  expect(conflict?.evidence.map(e=>e.quote)).toEqual(access.slice(0,-1).split(", but "));
+  expect(project.pieces.filter(p=>p.fork)).toHaveLength(3);
+  const work = checklist(project.pieces.map(p=>({...p,reviewed:true})));
+  for (const action of ["explore the artist lineup","check event schedules","reserve tickets","update schedules ourselves","notify attendees whenever an event is cancelled"])
+    expect(work).toContain("- [ ] "+action);
+  expect(work).not.toMatch(/account|log in|videos/);
+  expect(compose(project,{})).toContain("Who will be responsible for the promotional videos?");
 });
 
 it("separates clinic decisions and retains exact evidence", async () => {
@@ -245,7 +317,8 @@ it("counts usage for the opt-in prompt comparison",async()=>{
   });
   const evaluation={variant:"coverage" as const,tokens:0,responses:0};
   await analyse(quote,evaluation);
-  expect(evaluation.tokens).toBe(122);
+  expect(evaluation.tokens).toBe(244);
+  expect(evaluation.responses).toBe(2);
 });
 
 it.each(["Modern.","Simple.","ASAP."])("keeps short requests open: %s",async text=>{
@@ -293,18 +366,67 @@ it("keeps verified unclear evidence when optional display wording is blank",asyn
   expect(d.findings[0]).toMatchObject({statement:"Booking?",status:"unclear"});
 });
 
-it("sends compact instructions and one unchanged source without requesting duplicate statements",async()=>{
+it("passes the original source and extracted findings to the independent review",async()=>{
   const text="  Add a map.\n";
   const content=JSON.stringify({findings:[explicit("Add a map.")]});
-  vi.stubGlobal("fetch",async (_url:string,init:RequestInit)=>{
+  const fetch = vi.fn(async (_url:string,init:RequestInit)=>{
     const body=JSON.parse(String(init.body));
-    expect(body.messages[0].content.length).toBeLessThan(1200);
-    expect(body.messages.slice(1)).toEqual([{role:"user",content:text}]);
     const item=body.response_format.json_schema.schema.properties.findings.items;
     expect(item.properties).not.toHaveProperty("statement");
     return Response.json({choices:[{message:{content}}]});
   });
+  vi.stubGlobal("fetch",fetch);
   expect((await analyse(text)).findings[0]).toMatchObject({statement:"Add a map.",evidence:[{start:2,end:12}]});
+  const [first,review] = fetch.mock.calls.map(call=>JSON.parse(String(call[1].body)).messages);
+  expect(first[0].content.length).toBeLessThan(1200);
+  expect(first.slice(1)).toEqual([{role:"user",content:text}]);
+  expect(JSON.parse(review[1].content)).toEqual({request:text,draft:[explicit("Add a map.")]});
+});
+
+it.each(["valid","invented","overlapping"])("checks separate conflict evidence (%s)",async variant=>{
+  const first="Reading is anonymous.";
+  const second="Every reader must sign in.";
+  const middle="Print receipts.";
+  const findings=[first,middle,second].map(explicit);
+  const pair={first:variant==="invented"?"Anyone may read.":variant==="overlapping"?second:first,
+    second,topic:"Reader access",question:"Who must sign in?"};
+  const replies=[{findings},{findings,conflicts:[pair],workflows:[]}];
+  vi.stubGlobal("fetch",async()=>Response.json({choices:[{message:{content:JSON.stringify(replies.shift())}}]}));
+  const result=analyse([first,middle,second].join(" "));
+  if(variant!=="valid") return expect(result).rejects.toThrow();
+  const draft=await result;
+  expect(draft.findings.filter(f=>f.status==="confirmed").map(f=>f.statement)).toEqual([middle]);
+  expect(draft.findings.find(f=>f.conflict)).toMatchObject({
+    topic:"Reader access",status:"unclear",evidence:[{quote:first},{quote:second}],
+  });
+});
+
+it("keeps workflow choices separate from the confirmed action",async()=>{
+  const quote="Assign interpreters.";
+  const findings=[explicit(quote)];
+  const choices={first:"Manual",firstImplication:"A coordinator chooses an interpreter.",
+    second:"Automatic",secondImplication:"Match by availability and language."};
+  const workflows=[{quote,topic:"Assignment process",question:"How are interpreters assigned?",choices}];
+  const replies=[{findings},{findings,conflicts:[],workflows}];
+  vi.stubGlobal("fetch",async()=>Response.json({choices:[{message:{content:JSON.stringify(replies.shift())}}]}));
+  const draft=await analyse(quote);
+  expect(draft.findings.find(f=>f.status==="confirmed")?.statement).toBe(quote);
+  expect(draft.findings.find(f=>f.fork)).toMatchObject({status:"unclear",fork:choices,evidence:[{quote}]});
+});
+
+it("uses the review to split work, restore omissions and block disputed confirmations",async()=>{
+  const actions = "Scan badges and print receipts.";
+  const dispute = "Any visitor may enter. Only members get access.";
+  const text = actions+" "+dispute;
+  const replies = [
+    [explicit(actions),explicit("Any visitor may enter.")],
+    [explicit("Scan badges"),explicit("print receipts."),explicit("Any visitor may enter."),
+      {...explicit(dispute),category:"scope",conflict:true,status:"unclear",question:"Who can enter?"}],
+  ];
+  vi.stubGlobal("fetch",async()=>Response.json({choices:[{message:{content:JSON.stringify({findings:replies.shift()})}}]}));
+  const draft = await analyse(text);
+  expect(draft.findings.filter(f=>f.status==="confirmed").map(f=>f.statement)).toEqual(["Scan badges","print receipts."]);
+  expect(draft.findings.some(f=>f.conflict)).toBe(true);
 });
 
 it("retries truncated output with more room and validates fenced JSON", async () => {

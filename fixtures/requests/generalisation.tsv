@@ -1,0 +1,101 @@
+domain	request	checks
+Library	List overdue titles and email reminders. We must go live by 1 September 2027.	deliverable:List overdue titles|deliverable:email reminders|timing:1 September 2027
+Library	Our librarian will provide the cover scans. Exclude renewals.	dependency:cover scans|constraint:renewals
+Library	The catalogue is public. A library card is mandatory to see any titles.	conflict:The catalogue is public~A library card is mandatory to see any titles
+Library	We need a way to hold books. Our budget is around USD 1300.	fork:hold books|budget:USD 1300
+Library	We might offer audio samples later. We prefer to launch in November.	option:offer audio samples|target:November
+Marina	Please show berth lengths and calculate docking fees. Launch on 2 September 2027.	deliverable:Show berth lengths|deliverable:calculate docking fees|timing:2 September 2027
+Marina	No boat washing. The harbourmaster will supply dock diagrams.	dependency:dock diagrams|constraint:boat washing
+Marina	Every slip is free of charge. Charge a fee for each slip.	conflict:Every slip is free of charge~Charge a fee for each slip
+Marina	Let people request a berth. We have roughly USD 1425 to spend.	fork:request a berth|budget:USD 1425
+Marina	It would be nice to sell fuel vouchers if possible. Ideally we ship in March.	option:sell fuel vouchers|target:March
+Theatre	Publish cast biographies and stream rehearsals by 3 September 2027.	deliverable:Publish cast biographies|deliverable:stream rehearsals|timing:3 September 2027
+Theatre	Leave out merchandise for launch. We get headshots from the director.	dependency:headshots|constraint:merchandise
+Theatre	All performances must be viewable online. Performances are strictly in person with no streaming.	conflict:All performances must be viewable online~Performances are strictly in person with no streaming
+Theatre	We have about USD 1550 available. The system should allocate seats.	fork:allocate seats|budget:USD 1550
+Theatre	We'd like to launch in June if feasible. We may enable seat upgrades in phase two.	option:enable seat upgrades|target:June
+Museum	Deadline: 4 September 2027. Display exhibit labels and play audio guides.	deliverable:Display exhibit labels|deliverable:play audio guides|timing:4 September 2027
+Museum	Our curator will provide the translations. Exclude souvenirs.	dependency:translations|constraint:souvenirs
+Museum	All exhibits must allow photography. Cameras are forbidden in every exhibit.	conflict:All exhibits must allow photography~Cameras are forbidden in every exhibit
+Museum	We need a way to schedule tours. Our budget is around USD 1675.	fork:schedule tours|budget:USD 1675
+Museum	We might add guided walks later. We prefer to launch in November.	option:add guided walks|target:November
+Solar	Plot energy generation and export readings. We must go live by 5 September 2027.	deliverable:Plot energy generation|deliverable:export readings|timing:5 September 2027
+Solar	No battery sales. The installer will supply panel specifications.	dependency:panel specifications|constraint:battery sales
+Solar	Readings must stay on the device. Upload every reading to our cloud.	conflict:Readings must stay on the device~Upload every reading to our cloud
+Solar	Let people sync meters. We have roughly USD 1800 to spend.	fork:sync meters|budget:USD 1800
+Solar	It would be nice to predict consumption if possible. Ideally we ship in March.	option:predict consumption|target:March
+Recycling	Please map drop points and list accepted materials. Launch on 6 September 2027.	deliverable:Map drop points|deliverable:list accepted materials|timing:6 September 2027
+Recycling	Leave out pickup fees for launch. We get bin locations from the coordinator.	dependency:bin locations|constraint:pickup fees
+Recycling	Anyone can drop off waste anonymously. Every drop requires a verified identity.	conflict:Anyone can drop off waste anonymously~Every drop requires a verified identity
+Recycling	We have about USD 1925 available. The system should arrange collections.	fork:arrange collections|budget:USD 1925
+Recycling	We'd like to launch in June if feasible. We may track rewards in phase two.	option:track rewards|target:June
+Freight	Track shipments and download delivery receipts by 7 September 2027.	deliverable:Track shipments|deliverable:download delivery receipts|timing:7 September 2027
+Freight	Our dispatcher will provide the route codes. Exclude insurance.	dependency:route codes|constraint:insurance
+Freight	Drivers can finish trips offline. An active connection is required to complete every trip.	conflict:Drivers can finish trips offline~An active connection is required to complete every trip
+Freight	We need a way to assign drivers. Our budget is around USD 2050.	fork:assign drivers|budget:USD 2050
+Freight	We might send arrival alerts later. We prefer to launch in November.	option:send arrival alerts|target:November
+Textiles	Deadline: 8 September 2027. Show fabric swatches and compare colours.	deliverable:Show fabric swatches|deliverable:compare colours|timing:8 September 2027
+Textiles	No wholesale pricing. The weaver will supply fabric photographs.	dependency:fabric photographs|constraint:wholesale pricing
+Textiles	Only wholesale buyers can order. Anyone can buy without a wholesale account.	conflict:Only wholesale buyers can order~Anyone can buy without a wholesale account
+Textiles	Let people order samples. We have roughly USD 2175 to spend.	fork:order samples|budget:USD 2175
+Textiles	It would be nice to add colour matching if possible. Ideally we ship in March.	option:add colour matching|target:March
+Coworking	Show desk availability and issue entry codes. We must go live by 9 September 2027.	deliverable:Show desk availability|deliverable:issue entry codes|timing:9 September 2027
+Coworking	Leave out parking passes for launch. We get floor plans from the manager.	dependency:floor plans|constraint:parking passes
+Coworking	All desks are first come first served without reservations. Every desk must be reserved in advance.	conflict:All desks are first come first served without reservations~Every desk must be reserved in advance
+Coworking	We have about USD 2300 available. The system should reserve desks.	fork:reserve desks|budget:USD 2300
+Coworking	We'd like to launch in June if feasible. We may enable recurring passes in phase two.	option:enable recurring passes|target:June
+Aquarium	Please publish feeding times and show tank locations. Launch on 10 September 2027.	deliverable:Publish feeding times|deliverable:show tank locations|timing:10 September 2027
+Aquarium	Our biologist will provide the species descriptions. Exclude gift memberships.	dependency:species descriptions|constraint:gift memberships
+Aquarium	All tours must include a guide. Every tour is strictly self guided.	conflict:All tours must include a guide~Every tour is strictly self guided
+Aquarium	We need a way to manage visits. Our budget is around USD 2425.	fork:manage visits|budget:USD 2425
+Aquarium	We might show live tank feeds later. We prefer to launch in November.	option:show live tank feeds|target:November
+Language school	List course levels and play pronunciation clips by 11 September 2027.	deliverable:List course levels|deliverable:play pronunciation clips|timing:11 September 2027
+Language school	No exam vouchers. The tutor will supply lesson recordings.	dependency:lesson recordings|constraint:exam vouchers
+Language school	Learners can start without a placement test. A placement test is required before any learner starts.	conflict:Learners can start without a placement test~A placement test is required before any learner starts
+Language school	Let people assess proficiency. We have roughly USD 2550 to spend.	fork:assess proficiency|budget:USD 2550
+Language school	It would be nice to sell workbooks if possible. Ideally we ship in March.	option:sell workbooks|target:March
+Bakery supply	Deadline: 12 September 2027. Display bulk rates and convert ingredient units.	deliverable:Display bulk rates|deliverable:convert ingredient units|timing:12 September 2027
+Bakery supply	Leave out international shipping for launch. We get ingredient weights from the supplier.	dependency:ingredient weights|constraint:international shipping
+Bakery supply	Every order ships at no cost. A shipping fee applies to every order.	conflict:Every order ships at no cost~A shipping fee applies to every order
+Bakery supply	We have about USD 2675 available. The system should handle returns.	fork:handle returns|budget:USD 2675
+Bakery supply	We'd like to launch in June if feasible. We may offer subscriptions in phase two.	option:offer subscriptions|target:June
+Publishing	Preview book chapters and collect manuscript submissions. We must go live by 13 September 2027.	deliverable:Preview book chapters|deliverable:collect manuscript submissions|timing:13 September 2027
+Publishing	Our editor will provide the author biographies. Exclude print sales.	dependency:author biographies|constraint:print sales
+Publishing	All submissions must be anonymous. Authors must include their full name on every submission.	conflict:All submissions must be anonymous~Authors must include their full name on every submission
+Publishing	We need a way to review manuscripts. Our budget is around USD 2800.	fork:review manuscripts|budget:USD 2800
+Publishing	We might add collaborative editing later. We prefer to launch in November.	option:add collaborative editing|target:November
+Animal rescue	Please show foster profiles and collect volunteer applications. Launch on 14 September 2027.	deliverable:Show foster profiles|deliverable:collect volunteer applications|timing:14 September 2027
+Animal rescue	No fundraising. The volunteer will supply pet descriptions.	dependency:pet descriptions|constraint:fundraising
+Animal rescue	Every adoption requires a home visit. Home visits are prohibited for all adoptions.	conflict:Every adoption requires a home visit~Home visits are prohibited for all adoptions
+Animal rescue	Let people match foster homes. We have roughly USD 2925 to spend.	fork:match foster homes|budget:USD 2925
+Animal rescue	It would be nice to track donations if possible. Ideally we ship in March.	option:track donations|target:March
+Orchard	Publish harvest dates and show crop yields by 15 September 2027.	deliverable:Publish harvest dates|deliverable:show crop yields|timing:15 September 2027
+Orchard	Leave out produce sales for launch. We get variety names from the grower.	dependency:variety names|constraint:produce sales
+Orchard	Guests can enter any time without a pass. Entry always requires a pass.	conflict:Guests can enter any time without a pass~Entry always requires a pass
+Orchard	We have about USD 3050 available. The system should schedule picking sessions.	fork:schedule picking sessions|budget:USD 3050
+Orchard	We'd like to launch in June if feasible. We may send frost warnings in phase two.	option:send frost warnings|target:June
+Film archive	Deadline: 16 September 2027. Index footage and display licence terms.	deliverable:Index footage|deliverable:display licence terms|timing:16 September 2027
+Film archive	Our archivist will provide the film credits. Exclude paid downloads.	dependency:film credits|constraint:paid downloads
+Film archive	All footage must be downloadable. Downloads are prohibited for the entire collection.	conflict:All footage must be downloadable~Downloads are prohibited for the entire collection
+Film archive	We need a way to approve screenings. Our budget is around USD 3175.	fork:approve screenings|budget:USD 3175
+Film archive	We might support subtitles later. We prefer to launch in November.	option:support subtitles|target:November
+Climbing	Display route grades and log ascents. We must go live by 17 September 2027.	deliverable:Display route grades|deliverable:log ascents|timing:17 September 2027
+Climbing	No rental payments. The setter will supply route descriptions.	dependency:route descriptions|constraint:rental payments
+Climbing	Every climber may enter alone. All climbers must be accompanied by a partner.	conflict:Every climber may enter alone~All climbers must be accompanied by a partner
+Climbing	Let people verify waivers. We have roughly USD 3300 to spend.	fork:verify waivers|budget:USD 3300
+Climbing	It would be nice to run leaderboards if possible. Ideally we ship in March.	option:run leaderboards|target:March
+Repair shop	Please collect fault reports and generate job numbers. Launch on 18 September 2027.	deliverable:Collect fault reports|deliverable:generate job numbers|timing:18 September 2027
+Repair shop	Leave out online invoicing for launch. We get parts inventory from the technician.	dependency:parts inventory|constraint:online invoicing
+Repair shop	Technicians may start repairs without consent. No repairs can begin until the customer approves.	conflict:Technicians may start repairs without consent~No repairs can begin until the customer approves
+Repair shop	We have about USD 3425 available. The system should estimate repair costs.	fork:estimate repair costs|budget:USD 3425
+Repair shop	We'd like to launch in June if feasible. We may add warranty tracking in phase two.	option:add warranty tracking|target:June
+Community radio	Stream broadcasts and list presenters by 19 September 2027.	deliverable:Stream broadcasts|deliverable:list presenters|timing:19 September 2027
+Community radio	Our producer will provide the programme summaries. Exclude advertisements.	dependency:programme summaries|constraint:advertisements
+Community radio	All broadcasts must be available indefinitely. Delete every broadcast after one day.	conflict:All broadcasts must be available indefinitely~Delete every broadcast after one day
+Community radio	We need a way to moderate call requests. Our budget is around USD 3550.	fork:moderate call requests|budget:USD 3550
+Community radio	We might archive interviews later. We prefer to launch in November.	option:archive interviews|target:November
+Astronomy	Deadline: 20 September 2027. Show telescope availability and plot star charts.	deliverable:Show telescope availability|deliverable:plot star charts|timing:20 September 2027
+Astronomy	No equipment sales. The astronomer will supply observation coordinates.	dependency:observation coordinates|constraint:equipment sales
+Astronomy	Everyone must have unrestricted access to the telescope. Only staff may use the telescope.	conflict:Everyone must have unrestricted access to the telescope~Only staff may use the telescope
+Astronomy	Let people reserve observation slots. We have roughly USD 3675 to spend.	fork:reserve observation slots|budget:USD 3675
+Astronomy	It would be nice to issue weather alerts if possible. Ideally we ship in March.	option:issue weather alerts|target:March
