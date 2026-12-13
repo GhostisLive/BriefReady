@@ -114,13 +114,13 @@ it.each([
   await expect(analyse(text)).rejects.toThrow();
 });
 
-it("keeps vague delivery and general booking out of confirmed output", async () => {
+it("separates website delivery from vague timing and booking choices", async () => {
   const clauses = ["Build a modern website quickly.", "Let customers book appointments."];
   provider(clauses.map(explicit));
   const draft = await analyse(clauses.join(" "));
-  expect(draft.findings[0]).toMatchObject({category:"scope", status:"unclear",
+  expect(draft.findings.find(f=>f.fork)).toMatchObject({category:"scope", status:"unclear",
     fork:{first:"Appointment request", second:"Instant reservation"}});
-  expect(exportBrief(draft,new Set(["f0","f1"])).checklist).toBe("");
+  expect(exportBrief(draft,new Set(draft.findings.map(f=>f.id))).checklist).toBe("- website");
 });
 
 it("does not invent a fork when booking behavior is specified", async () => {
@@ -170,7 +170,7 @@ it("separates clinic decisions and retains exact evidence", async () => {
   const d = await analyse(text);
   expect(d.findings.map(f=>f.category)).toEqual(expect.arrayContaining(["dependency","constraint","preference","timing","deliverable"]));
   expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- website for our clinic");
-  expect(d.questions.map(q=>q.category)).toEqual(["scope","scope","timing","timing","preference"]);
+  expect(d.questions.map(q=>q.category)).toEqual(["scope","scope","timing","timing","constraint","acceptance","preference"]);
   for(const f of d.findings) for(const e of f.evidence) expect(text.slice(e.start,e.end)).toBe(e.quote);
 });
 
@@ -284,6 +284,7 @@ it("anchors shortened wording within its verified sentence even if repeated",asy
   provider([explicit("We need a modern website ASAP.")]);
   const d=await analyse(text);
   expect(d.findings[0].evidence[0]).toMatchObject({quote:"website",start:text.lastIndexOf("website")});
+  expect(d.findings[0].topic).toBe("Website");
 });
 
 it("keeps verified unclear evidence when optional display wording is blank",async()=>{
@@ -334,6 +335,8 @@ it.each(["Add a map.", "Invented."])("retries Groq JSON rejection once and check
   const retry=JSON.parse(String(second.body));
   expect(retry.response_format).toEqual({type:"json_object"});
   expect(retry.messages[0].content).toContain("JSON");
+  expect(retry.messages[0].content).toContain('{"findings":[');
+  expect(retry.messages[0].content).not.toContain("$schema");
   expect(retry.messages[1].content).toBe(text);
   expect(second.body).not.toContain("private");
 });
@@ -414,4 +417,119 @@ it("requests a nonempty corrected extraction for a short request", async () => {
   vi.stubGlobal("fetch", fetch);
   await analyse(request);
   expect(JSON.parse(String(fetch.mock.calls[1][1].body)).messages[0].content).toContain("at least one finding");
+});
+
+it("recovers omitted decisions and retains qualified evidence alongside a concrete project", async()=>{
+  const text="Build a premium website. Budget around $4,000. Launch preferably in May. We might add payments. The deadline is flexible.";
+  provider([explicit("website"),explicit("$4,000"),explicit("May"),{...explicit("payments"),category:"preference"}]);
+  const draft=await analyse(text);
+  for (const quote of ["premium","Budget around $4,000.","Launch preferably in May.","We might add payments.","The deadline is flexible."]) {
+    expect(draft.findings).toContainEqual(expect.objectContaining({status:"unclear",statement:quote}));
+  }
+  expect(draft.questions[0].category).toBe("scope");
+  expect(draft.questions.at(-1)?.category).toBe("preference");
+  expect(draft.findings.filter(f=>f.status==="missing").map(f=>f.category)).toEqual(["dependency","acceptance"]);
+  expect(exportBrief(draft,new Set(draft.findings.map(f=>f.id))).checklist).toBe("- website");
+});
+
+it("keeps booking functionality separate from its implementation even with shortened evidence",async()=>{
+  const text="Add online appointment booking.";
+  provider([explicit("appointment booking")]);
+  const draft=await analyse(text);
+  expect(draft.findings.find(f=>f.status==="confirmed")).toMatchObject({category:"scope",statement:text});
+  expect(draft.findings.find(f=>f.fork)).toMatchObject({status:"unclear",topic:"Booking confirmation"});
+  expect(draft.questions).toHaveLength(1);
+});
+
+it("recovers a missing booking decision and ranks it ahead of lower impact scope questions",async()=>{
+  const text="Build a site. We might add chat. Visitors can schedule appointments online.";
+  provider([explicit("Build a site."),explicit("chat")]);
+  const draft=await analyse(text);
+  expect(draft.findings.find(f=>f.questionId===draft.questions[0].id)).toMatchObject({
+    status:"unclear",topic:"Booking confirmation",fork:{first:"Appointment request"},
+  });
+  expect(draft.findings.filter(f=>f.status==="confirmed")).toHaveLength(1);
+});
+
+it("names the editing decision and leaves page management unselected",async()=>{
+  const text="The website should be easy to update myself.";
+  provider([{...explicit("easy"),topic:"Ease of use"}]);
+  const draft=await analyse(text);
+  expect(draft.findings[0]).toMatchObject({topic:"Website self-management",status:"unclear",
+    statement:text,fork:{first:"Edit existing content",second:"Manage pages"}});
+  expect(exportBrief(draft,new Set(["f0"])).checklist).toBe("");
+});
+
+it.each(["modern","premium","simple","easy"])("asks for a definition of %s when the model skips it",async word=>{
+  provider([explicit("Add a form.")]);
+  const draft=await analyse("Add a form. Keep it "+word+".");
+  expect(draft.findings.find(f=>f.status==="unclear")?.statement).toBe(word);
+});
+
+it("separates studio deliverables from decisions when the provider groups clauses and changes apostrophes", async()=>{
+  const text=" Hi, we need a modern and premium website for our portrait studio. We want a portfolio, rates and an easy way for clients to book sessions online. Clients should be able to pay a deposit, but we might handle payments manually. We'll provide the images, but we're unsure about the website copy. Our budget is around ₹30,000, but it's flexible. We should be able to update our site ourselves.";
+  provider([
+    "modern and premium website",
+    "portfolio, rates and an easy way for clients to book sessions online",
+    "easy way for clients to book sessions online",
+    "Clients should be able to pay a deposit, but we might handle payments manually",
+    "We’ll provide the images, but we’re unsure about the website copy",
+    "budget is around ₹30,000, but it’s flexible",
+    "update our site ourselves",
+  ].map(quote=>({...explicit(quote),topic:"Studio"})));
+  const draft=await analyse(text);
+  expect(draft.findings.filter(f=>f.fork).map(f=>f.topic)).toEqual(["Booking confirmation","Payment collection","Website self-management"]);
+  expect(draft.findings.filter(f=>f.topic==="Booking confirmation")).toHaveLength(1);
+  expect(draft.findings.filter(f=>f.topic==="Budget range")).toHaveLength(1);
+  expect(draft.findings).toContainEqual(expect.objectContaining({category:"acceptance",status:"missing",evidence:[]}));
+  expect(draft.findings.filter(f=>f.status==="confirmed").map(f=>f.statement)).toEqual(expect.arrayContaining([
+    "website for our portrait studio","portfolio, rates","Clients should be able to pay a deposit","We'll provide the images","book sessions online",
+  ]));
+  const checklist=exportBrief(draft,new Set(draft.findings.map(f=>f.id))).checklist;
+  expect(checklist).not.toMatch(/might|manually|unsure|flexible|modern|premium/);
+  for(const f of draft.findings) for(const e of f.evidence) expect(text.slice(e.start,e.end)).toBe(e.quote);
+});
+
+it("rejects ambiguous matches even if only one apostrophe is straight",async()=>{
+  provider([explicit("We'll supply photos.")]);
+  await expect(analyse("We’ll supply photos. We'll supply photos.")).rejects.toThrow("ambiguous");
+});
+
+it("separates display, ordering and staff controls from checkout decisions",async()=>{
+  const clauses=["We need a bakery website.","Show the daily menu and let customers pre-order cakes for pickup.",
+    "We might accept deposits online, but we haven't decided yet.","No home delivery.",
+    "Staff should be able to mark items as sold out without calling a developer."];
+  provider(clauses.map((quote,i)=>({...explicit(quote),category:i===4?"acceptance":"deliverable"})));
+  const draft=await analyse(clauses.join(" "));
+  expect(draft.findings.filter(f=>f.fork).map(f=>f.topic)).toEqual(["Order confirmation","Online deposits"]);
+  expect(draft.findings).toContainEqual(expect.objectContaining({category:"acceptance",status:"missing"}));
+  expect(exportBrief(draft,new Set(draft.findings.map(f=>f.id))).checklist.split("\n")).toEqual([
+    "- "+clauses[0],"- Show the daily menu","- let customers pre-order cakes for pickup.","- "+clauses[4],
+  ]);
+  expect(draft.questions.map(q=>q.text).join(" ")).not.toContain("We might");
+});
+
+it.each(["Staff must approve every pre-order.","Orders are confirmed automatically."])("respects specified order handling: %s", async detail=>{
+  const order="Allow customers to preorder books.";
+  provider([explicit(order),explicit("No online deposits.")]);
+  const draft=await analyse(order+" "+detail+" No online deposits.");
+  expect(draft.findings.some(f=>f.fork)).toBe(false);
+});
+
+it("keeps tentative ordering out of the checklist and avoids splitting a shared qualifier",async()=>{
+  const text="We might display stock and let customers pre-order books.";
+  provider([explicit(text)]);
+  const draft=await analyse(text);
+  expect(draft.findings.map(f=>f.status)).toEqual(["unclear"]);
+  expect(draft.findings[0].fork).toBeUndefined();
+});
+
+it("splits merged project and ordering sentences even if a different workflow needs approval",async()=>{
+  const quote="We need a shop website. Display books and allow readers to preorder new releases.";
+  provider([explicit(quote)]);
+  const draft=await analyse(quote+" Staff approve customer reviews.");
+  expect(draft.findings.filter(f=>f.status==="confirmed").map(f=>f.statement)).toEqual([
+    "We need a shop website.","Display books","allow readers to preorder new releases.",
+  ]);
+  expect(draft.findings.find(f=>f.fork)?.statement).toBe("allow readers to preorder new releases.");
 });

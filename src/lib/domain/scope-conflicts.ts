@@ -31,7 +31,8 @@ export function scopeConflicts(text: string) {
   return directives.filter(d => directives.some(other => d.target === other.target && d.value !== other.value));
 }
 
-// Limit these checks to explicit copy labels and whole, unqualified quality goals.
+export const bookingRequest = /^(?:(?:let |allow )?(?:customers|patients|users|clients|visitors) (?:to |can |should (?:be able to )?|must be able to )?(?:book|schedule) (?:an appointment|appointments)(?: online)?|(?:add|include|enable|support|we need) (?:online )?appointment booking)[.!]?$/i;
+
 export function clarificationForQuote(source: string, start: number, end: number) {
   if (start < 0 || end <= start) return;
   const sentenceStart = Math.max(...[".", "!", "?", "\n"].map(stop=>source.lastIndexOf(stop,start-1))) + 1;
@@ -50,8 +51,11 @@ export function clarificationForQuote(source: string, start: number, end: number
     return {category:"timing" as const, question:"What exact calendar date is intended?"};
   if (/^if possible,?\s/i.test(sentence) || /\bif possible$/i.test(sentence))
     return {category:"scope" as const, question:"Should “" + source.slice(start,end).slice(0,120) + "” be included in the initial scope?"};
-  if (/^(?:let |allow )?(?:customers|patients|users|clients) (?:to |can |should be able to )?book (?:an appointment|appointments)$/i.test(sentence)
-      && !/\b(?:instant(?:ly)?|manual(?:ly)?|approv\w*|confirm\w*|request only)\b/i.test(source)) {
+  const booking = /\bbook (?:appointments|photoshoots|sessions) online\b/i.test(source.slice(start,end));
+  const next = source.slice(sentenceStart).split(/[.!?\n]/,2)[1] ?? "";
+  if ((bookingRequest.test(sentence) || booking)
+      && !/\b(?:instant(?:ly)?|manual(?:ly)?|approv\w*|confirm\w*|request only|by phone|via phone|not|never)\b/i.test(sentence)
+      && !/\b(?:instant(?:ly)?|approv\w*|confirm\w*|request only|by phone|via phone)\b/i.test(next)) {
     return {
       category:"scope" as const, question:"What should happen after someone chooses a time?",
       fork:{

@@ -109,9 +109,9 @@ it("verifies the clinic request after a retry for invented sentence punctuation"
   expect(response.status).toBe(200);
   expect(fetch).toHaveBeenCalledTimes(2);
   const draft=await response.json();
-  expect(draft.findings).toHaveLength(8);
+  expect(draft.findings).toHaveLength(11);
   for(const f of draft.findings) for(const e of f.evidence) expect(text.slice(e.start,e.end)).toBe(e.quote);
-  expect(draft.findings.filter((f:{status:string})=>f.status==="confirmed")).toHaveLength(3);
+  expect(draft.findings.filter((f:{status:string})=>f.status==="confirmed")).toHaveLength(4);
 });
 
 it("reports persistent evidence failures without exposing provider wording",async()=>{
