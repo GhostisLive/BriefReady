@@ -533,3 +533,77 @@ it("splits merged project and ordering sentences even if a different workflow ne
   ]);
   expect(draft.findings.find(f=>f.fork)?.statement).toBe("allow readers to preorder new releases.");
 });
+
+it("keeps grouped and separate extractions independently selectable without duplicate items",async()=>{
+  const {liveProject,checklist}=await import("../../src/features/review/project");
+  const text="We need a portfolio, pricing page and contact form.";
+  const parts=["portfolio","pricing page","contact form."];
+  for(const quotes of [[text],parts,[text,...parts]]) {
+    provider(quotes.map(explicit));
+    const draft=await analyse(text);
+    const pieces=liveProject(text,draft).pieces.filter(p=>p.deliverable);
+    expect(pieces).toHaveLength(3);
+    for(const piece of pieces) {
+      const e=piece.evidence[0];
+      expect(text.slice(e.start,e.end)).toBe(piece.statement);
+    }
+    pieces[1].reviewed=true;
+    expect(checklist(pieces)).toBe("- [ ] pricing page");
+  }
+});
+
+it.each([""," Access requires a password."])("asks only for missing gallery access and acceptance: %s",async detail=>{
+  const quote="Add a private gallery.";
+  provider([explicit(quote),{...explicit(quote),topic:"Photo gallery"}]);
+  const draft=await analyse(quote+detail);
+  expect(draft.findings.filter(f=>f.status==="confirmed")).toHaveLength(1);
+  expect(draft.findings.filter(f=>f.topic==="Private gallery access")).toHaveLength(detail?0:1);
+  expect(draft.findings).toContainEqual(expect.objectContaining({status:"missing",category:"acceptance",evidence:[]}));
+});
+
+it.each(["9am","March 12","₹40,000","We prefer a blue website.","Build a dashboard.","Add a bookshelf.","Send the budget tomorrow."])("keeps unrelated or non-work answers out of a booking checklist: %s",async text=>{
+  const {candidate,examples}=await import("../../src/features/review/project");
+  const p=examples[1].pieces.find(p=>p.fork)!;
+  const reply={text,question:p.question!,reviewed:true};
+  expect(candidate({...p,reply})).toBeUndefined();
+  const valid={...reply,text:"Reserve a slot immediately."};
+  expect(candidate({...p,reply:valid})).toBe(valid.text);
+  expect(candidate({...p,reply:{...valid,questionId:"another"}})).toBeUndefined();
+});
+
+it.each(["9am","March 12","₹40,000","We prefer a blue website.","Launch by Friday."])("rejects mislabelled checklist entries in both exports: %s",async text=>{
+  const {liveProject,checklist}=await import("../../src/features/review/project");
+  provider([explicit(text)]);
+  const draft=await analyse(text);
+  expect(exportBrief(draft,new Set(["f0"])).checklist).toBe("");
+  expect(checklist(liveProject(text,draft).pieces.map(p=>({...p,reviewed:true})))).toBe("");
+});
+
+it("keeps project scope and gallery access stable across alternate evidence lengths",async()=>{
+  const text="We need a modern and premium website for our agency. Add a private gallery. Staff use a password.";
+  const drafts=[];
+  for(const quote of ["modern and premium website","modern and premium website for our agency","modern and premium website"]) {
+    provider([explicit(quote),{...explicit("Add a private gallery."),question:"How should gallery access work?"}]);
+    const draft=await analyse(text);
+    expect(draft.findings.filter(f=>f.topic==="Private gallery access")).toHaveLength(1);
+    expect(draft.findings.some(f=>f.statement==="website for our agency" && f.status==="confirmed")).toBe(true);
+    drafts.push(draft);
+  }
+  expect(drafts[0]).toEqual(drafts[1]);
+  expect(drafts[0]).toEqual(drafts[2]);
+});
+
+it("consolidates design and access questions without discarding other gallery decisions",async()=>{
+  const gallery="private gallery where clients can download photos";
+  const text="We need a modern and premium website. Add a "+gallery+".";
+  const unclear={...explicit(gallery),status:"unclear",category:"preference"};
+  provider([explicit("modern and premium website"),explicit(gallery),
+    {...unclear,quote:"modern and premium",topic:"Design style",question:"Which style?"},
+    {...unclear,topic:"Gallery security",question:"Should the gallery require login?"},
+    {...unclear,topic:"Download size",question:"What resolution is needed?"}]);
+  const draft=await analyse(text);
+  expect(draft.findings.filter(f=>f.topic==="Visual direction")).toHaveLength(1);
+  expect(draft.findings.filter(f=>f.topic==="Private gallery access")).toMatchObject([{status:"missing",evidence:[]}]);
+  expect(draft.findings.some(f=>f.topic==="Download size")).toBe(true);
+  expect(draft.findings.some(f=>f.topic==="Gallery security")).toBe(false);
+});

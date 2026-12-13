@@ -124,3 +124,18 @@ it("reports persistent evidence failures without exposing provider wording",asyn
   expect(body).toContain("quote");
   expect(body).not.toContain("private");
 });
+
+it.each(["malformed","truncated","schema echo","bad envelope"])("fails safely after two %s generations",async kind=>{
+  vi.resetModules();
+  const {POST:submit}=await import("../../src/app/api/analyse/route");
+  vi.stubEnv("GROQ_API_KEY","test");
+  const fetch=vi.fn(async()=>kind==="bad envelope"?new Response("{private"):Response.json({choices:[{
+    finish_reason:kind==="truncated"?"length":"stop",
+    message:{content:kind==="schema echo"?'{"type":"object","properties":{}}':'{"private":'},
+  }]}));
+  vi.stubGlobal("fetch",fetch);
+  const response=await submit(request());
+  expect(response.status).toBe(502);
+  expect(await response.text()).not.toContain("private");
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

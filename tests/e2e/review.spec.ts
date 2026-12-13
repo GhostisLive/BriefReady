@@ -248,3 +248,20 @@ test("a partial reply reopens only linked decisions", async ({page})=>{
   await expect(page.locator(".piece").filter({hasText:"Launch date"})).toContainText("MISSING");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
+
+test("selects one feature from a client list without selecting its neighbours",async({page})=>{
+  const source="We want a portfolio, pricing page and contact form.";
+  const findings=["portfolio","pricing page","contact form"].map((quote,i)=>{
+    const start=source.indexOf(quote);
+    return {id:"f"+i,topic:quote,category:"deliverable",status:"confirmed",statement:quote,
+      evidence:[{sourceId:"request",quote,start,end:start+quote.length}],questionId:null,conflict:false};
+  });
+  await page.route("**/api/analyse",route=>route.fulfill({json:{findings,questions:[]}}));
+  await page.goto("/");
+  await page.getByLabel("01 / CLIENT REQUEST").fill(source);
+  await page.getByRole("button",{name:/Find the missing/}).click();
+  await page.getByText("Open project brief").click();
+  await expect(page.locator(".checklist input")).toHaveCount(3);
+  await page.getByRole("checkbox",{name:"pricing page"}).check();
+  await expect(page.locator(".listPreview li")).toHaveText(["pricing page"]);
+});

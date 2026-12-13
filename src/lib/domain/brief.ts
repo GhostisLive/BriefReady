@@ -37,8 +37,8 @@ export function parseDraft(sourceInput: unknown, output: unknown) {
     for (const f of findings) {
       if (f.fork && (f.status !== "unclear" || !f.evidence.length || !f.questionId || !distinctFork(f.fork))) fail("Invalid scope fork");
       if ((f.status === "missing") !== (f.evidence.length === 0)) fail("Invalid evidence count: " + f.id);
-      if (f.status === "confirmed" && !f.evidence.some(e => e.quote === f.statement))
-        fail("Confirmed wording must match a cited quote: " + f.id);
+      if (!f.conflict && f.evidence.some(e => e.quote !== f.statement))
+        fail("Finding wording must match each quote: " + f.id);
       if (f.status === "confirmed" && f.conflict) fail("Conflicting confirmation: " + f.id);
       if (f.questionId === null ? f.status !== "confirmed" : !questions.some(q => q.id === f.questionId))
         fail("Missing question: " + f.id);
@@ -51,10 +51,19 @@ export function parseDraft(sourceInput: unknown, output: unknown) {
   }).parse(output);
 }
 
+export function checklistWording(value: string) {
+  const wording = value.trim();
+  return !!wording && !/^(?:(?:at|by|around|before|after)\s+)?(?:\d{1,2}(?::\d\d)?\s*(?:am|pm)|\d{1,2}:\d\d|\d[\d,.]*\s*(?:usd|inr|eur|days?|weeks?|months?)?|today|tomorrow|next (?:week|month)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[.!]?$/i.test(wording)
+    && !/(?:[$₹£€]\s*\d|\b(?:budget|deadline|prefer(?:ably|ences?)?|tbd|maybe|might|possibly|undecided|unsure|if possible)\b)/i.test(wording)
+    && !/^(?:launch|deliver|ship|finish|due) (?:at|on|in|by|before)\b/i.test(wording)
+    && !/^(?:(?:we|i) (?:want|like) (?:it )?)?(?:modern|premium|simple|easy|asap|soon|blue|red|green)(?: and (?:modern|premium|simple|easy))?[.!]?$/i.test(wording)
+    && !/^(?:by |on )?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\b/i.test(wording);
+}
+
 export function exportBrief({ findings, questions }: ReturnType<typeof parseDraft>, reviewed: ReadonlySet<string> = new Set()) {
   return {
     brief: findings.map(f => f.category + ": " + (f.status === "confirmed" ? f.statement : "To be confirmed")).join("\n"),
-    checklist: findings.filter(f => reviewed.has(f.id) && f.category === "deliverable" && f.status === "confirmed")
+    checklist: findings.filter(f => reviewed.has(f.id) && f.category === "deliverable" && f.status === "confirmed" && checklistWording(f.statement))
       .map(f => "- " + f.statement).join("\n"),
     questions: [...questions].sort((a, b) => Number(a.category === "preference") - Number(b.category === "preference"))
       .map(q => q.text).join("\n"),

@@ -119,6 +119,18 @@ function separateActions(f: Finding, text: string): Finding[] {
   return actions;
 }
 
+// Split only lists of standalone features, never shared qualifiers or quantities.
+function splitFeatures(f: Finding, text: string): Finding[] {
+  if (f.category !== "deliverable" || f.status !== "confirmed" || f.conflict) return [f];
+  const parts = f.quote.replace(/^(?:we (?:want|need)|include|add|build|create)\s+/i,"")
+    .split(/,\s*(?:and\s+)?|\s+and\s+/i).map(part=>part.trim());
+  if (parts.length<2 || !parts.every(part=>
+    /^(?:(?:a|an|the) )?(?:portfolio|(?:[a-z-]+ ){1,2}(?:page|form)|blog|gallery|catalogue|menu|map)[.!]?$/i.test(part)
+    && !/\b(?:no|not|optional|maybe|without|exclude|avoid|omit|might)\b/i.test(part)
+    && text.indexOf(part)===text.lastIndexOf(part))) return [f];
+  return parts.map(quote=>({...f,quote,topic:quote.replace(/^(?:a|an|the) /i,"").replace(/[.!]$/,"")}));
+}
+
 async function extract(text: string, signal: AbortSignal, mode: "initial" | "correct" | "json" | "longer", evaluation?: Evaluation) {
   const schema = z.toJSONSchema(responseSchema);
   const format = mode === "json"
@@ -182,12 +194,22 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
     const start = text.indexOf(f.quote);
     const prefix = text.slice(0,start).split(/[.!?;\n]/).at(-1)!.trim();
     if (prefix && !/^(?:hi,? )?we (?:want|need)(?: a| an)?$/i.test(prefix)) continue;
-    const project = /^(?:modern|premium|simple)(?: and (?:modern|premium|simple))? (website|site|app)$/i.exec(f.quote);
-    if (project && prefix && !findings.some(other=>other.quote===project[1])) {
-      const suffix = text.slice(start+f.quote.length).match(/^ for (?:our|my|the) [^.!?;,\n]+/i)?.[0] ?? "";
-      const quote = project[1]+suffix;
-      if (text.indexOf(quote)===text.lastIndexOf(quote) && !/\b(?:and|might|preferably|around|flexible|if|but)\b/i.test(suffix))
+    const project = /^((?:modern|premium|simple)(?: and (?:modern|premium|simple))?) (website|site|app)\b/i.exec(f.quote);
+    if (project && prefix) {
+      const suffix = text.slice(start+project[0].length).match(/^ for (?:our|my|the) [^.!?;,\n]+/i)?.[0] ?? "";
+      const description = f.quote.replace(/[.!]$/, "");
+      if (description!==project[0] && description!==project[0]+suffix) continue;
+      const quote = project[2]+suffix;
+      if (text.indexOf(quote)===text.lastIndexOf(quote) && !/\b(?:and|might|preferably|around|flexible|if|but)\b/i.test(suffix)
+          && !findings.some(other=>other.quote===project[2]))
         capabilities.push({...f,quote,category:"deliverable",topic:"Project",status:"confirmed",question:"",fork:null});
+      if (text.indexOf(project[1])===text.lastIndexOf(project[1])) {
+        f.quote = project[1];
+        f.category = "preference";
+        f.status = "unclear";
+        f.question = "Which examples capture the “"+project[1]+"” style you want?";
+        f.fork = null;
+      }
     }
     const parts = /^(we(?:['’]ll| will) (?:provide|supply|send) [^,]+), but (we(?:['’]re| are) unsure about .+)$/i.exec(f.quote)
       ?? /^((?:clients|customers|users) should be able to pay (?:a )?deposit), but (.+)$/i.exec(f.quote)
@@ -203,7 +225,7 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
         status:"confirmed",question:"",fork:null});
     f.quote = sourceQuote(text,parts[2]);
   }
-  const remaining = findings.filter(f => !conflicts.some(span => {
+  const processed = findings.filter(f => !conflicts.some(span => {
     const start = text.indexOf(f.quote);
     return f.quote && start >= 0 && start < span.end && start + f.quote.length > span.start;
   })).map(f=>{
@@ -248,7 +270,7 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
     }
     return open ? {...f,...open,status:"unclear" as const} : f;
   }).flatMap(f=>separateActions(f,text));
-  remaining.push(...capabilities);
+  let remaining = [...processed,...capabilities].flatMap(f=>splitFeatures(f,text));
   // Recover omitted descriptors even when the model quoted only the concrete noun.
   for (const match of text.matchAll(/\b(modern|premium|simple|easy|ASAP|quickly)\b/gi)) {
     const phrase = match[0];
@@ -284,7 +306,23 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
         remaining.push({category, topic, question, status:"missing", conflict:false, quote:"", fork:null});
     }
   }
-  if (!copyOnly && (/^(?:please )?(?:build|create|design|redesign|we need) (?:a|an|the|our|my) [a-z-]+[.!]?$/i.test(text.trim())
+  const gallery = remaining.some(f=>f.status!=="missing" && !f.conflict && f.category!=="constraint" &&
+    /\bprivate (?:photo )?galler(?:y|ies)\b/i.test(f.quote));
+  const access = /\b(?:passwords?|passcodes?|pin codes?|logins?|sign[- ]?in|invitation links?|private links?|unique links?|access codes?)\b/i;
+  const galleryAccess = text.split(/[.!?;\n]/).some((sentence,i,sentences)=>
+    access.test(sentence) && (/galler/i.test(sentence) ||
+      (/galler/i.test(sentences[i-1] ?? "") && !/\b(?:admin|staff|manager)\b/i.test(sentence))));
+  if (gallery && !galleryAccess) {
+    // Privacy is stated, but the access mechanism has no supporting quote.
+    remaining = remaining.filter(f=>{
+      const decision = f.topic+" "+f.question;
+      return f.conflict || f.status==="confirmed" || /expir|duration|how long|download limit/i.test(decision) || !/galler/i.test(decision) ||
+        !/access|authenticat|unlock|log ?in|pass(?:word|code)|sign[- ]?in/i.test(decision);
+    });
+    remaining.push({category:"scope",topic:"Private gallery access",question:"How should clients gain access to their private gallery?",
+      status:"missing",quote:"",fork:null,conflict:false});
+  }
+  if (!copyOnly && (gallery || /^(?:please )?(?:build|create|design|redesign|we need) (?:a|an|the|our|my) [a-z-]+[.!]?$/i.test(text.trim())
       || /\b(?:website|site|app|store|marketplace|portal|platform)\b/i.test(text))
       && remaining.some(f=>f.status!=="missing" && f.category==="deliverable")) {
     const blockers = [
@@ -313,11 +351,23 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
   const seen = new Set<string>();
   const distinct = remaining.filter(f => {
     if (f.status === "missing" && supplied.has(topicKey(f))) return false;
-    if (f.status === "confirmed") f.question = "";
+    if (f.status === "confirmed") {
+      f.question = "";
+      if (f.category==="preference" && remaining.some(other=>other.status==="confirmed" &&
+          other.category==="deliverable" && other.quote===f.quote)) return false;
+    }
+    if (!f.conflict && f.category==="preference" && f.status==="unclear" &&
+        /^(?:modern|premium|simple) and (?:modern|premium|simple)$/i.test(f.quote)) {
+      f.topic = "Visual direction";
+      f.question = "Which examples capture the “"+f.quote+"” style you want?";
+      f.fork = null;
+    }
     if (f.fork && (f.status !== "unclear" || f.conflict || !distinctFork(f.fork))) f.fork = null;
     // The model can quote the same booking decision with or without a leading article.
-    const quote = f.fork ? f.quote.replace(/^(?:an?|the) /i,"") : f.quote;
-    const key = JSON.stringify([f.category,f.status,f.topic,quote,f.question,f.conflict,f.fork]);
+    const normalized = f.quote.replace(/^(?:a|an|the) /i,"").replace(/[.!?]$/,"").toLowerCase();
+    const key = f.status==="confirmed" && !f.conflict
+      ? JSON.stringify([f.category,normalized])
+      : JSON.stringify([f.category,f.status,normalized,f.topic.trim().toLowerCase(),f.question.trim().toLowerCase(),f.conflict,f.fork]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

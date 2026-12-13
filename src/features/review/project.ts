@@ -1,4 +1,4 @@
-import { parseDraft } from "../../lib/domain/brief";
+import { checklistWording, parseDraft } from "../../lib/domain/brief";
 import { fixture, sample } from "./example";
 
 export type Piece = {
@@ -74,17 +74,27 @@ export function openQuestions(pieces: Piece[], answers: Answers) {
 }
 
 export function candidate(p: Piece) {
+  if (p.preference || p.conflict || p.edit) return;
   if (p.reply?.reviewed && (p.deliverable || p.fork)) {
-    if (/\b(no|not|never|without|remove|omit|exclude|disable|cancel|don’t|don't)\b/i.test(p.reply.text)) return;
-    // A reviewed answer can settle a decision without describing any work.
-    const text = p.reply.text.trim();
-    if (/\b(maybe|possibly|tbd|unsure|undecided|if possible|not sure)\b/i.test(text)) return;
-    const action = /\b(build|create|design|implement|add|include|provide|collect|send|display|show|allow|support|enable|reserve|request|track|integrate|deliver|generate|export|accept|process|hold|confirm)\s+[a-z]/i;
-    const feature = /\b(website|pages?|forms?|dashboard|menu|catalogue|checkout|booking system|calendar|gallery|reports?|integration|notifications?|payment gateway|search bar|map|logo)\b/i;
-    return action.test(text) || feature.test(text) ? text : undefined;
+    const {reply} = p;
+    if (reply.questionId && reply.questionId !== (p.questionId ?? p.key)) return;
+    if (reply.affectedFindingIds && !reply.affectedFindingIds.includes(p.key)) return;
+    const text = reply.text.trim();
+    if (!checklistWording(text) || /\b(no|not|never|without|remove|omit|exclude|disable|cancel|don’t|don't)\b/i.test(text)) return;
+    if (!/^(?:please )?(?:build|create|design|implement|add|include|provide|collect|send|display|show|allow|support|enable|reserve|request|track|integrate|deliver|generate|export|accept|process|hold|confirm)\s+[a-z]/i.test(text)) return;
+    const context = [p.name,...p.evidence.map(e=>e.quote),p.fork?.first,p.fork?.second].join(" ").toLowerCase();
+    const booking = /\b(?:book(?:ing|ings|ed)?|appointments?|reserv(?:e|ations?))\b/i;
+    if (booking.test(context) && (booking.test(text) || /\b(?:slots?|times?|availability)\b/i.test(text))) return text;
+    const words = context.match(/[a-z]{4,}/g) ?? [];
+    const answer = new Set(text.toLowerCase().split(/[^a-z]+/));
+    if (words.some(word=>!/^(?:build|create|include|please|should|with|website|want|need|show|allow|clients|customers|users|have|able)$/.test(word)
+      && answer.has(word))) return text;
+    return;
   }
-  if (p.deliverable && p.type === "confirmed" && !p.reply && !p.edit && !p.conflict)
-    return p.statement ?? p.evidence.map(e => e.quote).join(" ");
+  if (p.deliverable && p.type === "confirmed" && !p.reply) {
+    const wording = p.statement ?? p.evidence.map(e => e.quote).join(" ");
+    if (checklistWording(wording)) return wording;
+  }
 }
 
 export function checklist(pieces: Piece[]) {

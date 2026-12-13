@@ -33,7 +33,7 @@ it("rejects unsupported spans, conflicts, invented references and duplicate IDs"
 });
 it("keeps blockers before preferences and excludes speculative booking branches", () => {
   const questions = ["preference", "timing"].map(category => ({ id: category, text: category, category }));
-  const draft = parseDraft(sources, { findings: [item, { ...item, id: "branch", status: "unclear", statement: "Automatic reservations", questionId: "timing" }], questions });
+  const draft = parseDraft(sources, { findings: [item, { ...item, id: "branch", status: "unclear", statement: span.quote, questionId: "timing" }], questions });
   expect(exportBrief(draft, new Set(["f"]))).toMatchObject({ checklist: "- site", questions: "timing\npreference" });
 });
 it("preserves source whitespace and enforces input limits", () => {
@@ -50,5 +50,13 @@ it("limits scope forks to three distinct, evidence-backed decisions with questio
   for (const invalid of [findings,[{...finding,evidence:[],status:"missing"}],[{...finding,questionId:null}],
     [{...finding,fork:{...fork,second:fork.first}}]]) {
     expect(()=>parseDraft(sources,{findings:invalid,questions})).toThrow();
+  }
+});
+
+it("rejects an unrelated secondary quote even when both offsets exist",()=>{
+  const unrelated = {sourceId:"s",quote:"Build",start:0,end:5};
+  for(const status of ["confirmed","unclear"]) {
+    const finding = {...item,status,evidence:[span,unrelated],questionId:status==="confirmed"?null:"q"};
+    expect(()=>parseDraft(sources,{findings:[finding],questions:[{id:"q",category:"scope",text:"Which site?"}]})).toThrow(/each quote/);
   }
 });

@@ -16,7 +16,7 @@ const clinic = {
     },
     {
       id: "booking", topic: "Appointment booking", category: "scope", status: "unclear",
-      statement: "The request leaves confirmation open.", evidence: evidence(booking),
+      statement: booking, evidence: evidence(booking),
       questionId: "flow", conflict: false,
       fork: {
         first: "Request a time", firstImplication: "Staff review the request and confirm by phone.",
