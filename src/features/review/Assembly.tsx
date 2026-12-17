@@ -84,6 +84,13 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
     {fork && !reply && <fieldset className="fork">
       <legend>Compare possible meanings</legend>
       <p className="hint">Your choice is private. Only a reviewed client reply enters the brief.</p>
+      <details>
+        <summary>Compare dependencies before choosing</summary>
+        {[fork.first,fork.second].map((title,index)=><div key={index}>
+          <strong>{title}</strong>
+          <ul>{impactChecks(title+" "+(index ? fork.secondImplication : fork.firstImplication)).map(item=><li key={item}>{item}</li>)}</ul>
+        </div>)}
+      </details>
       <div className="options">{[
         {option:"A", title:fork.first, detail:fork.firstImplication},
         {option:"B", title:fork.second, detail:fork.secondImplication},
@@ -237,7 +244,7 @@ export default function Assembly({ project, answers, selected: active, select, u
         })}</div>
       </section>
       {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}><h2>Original request</h2><SourceQuote project={project} piece={piece}/>
-        <div className="question"><div className="tag">DECISION {number(index)} / {answers[selected] ? "CLIENT ANSWER" : piece.type === "confirmed" ? "CONFIRMED" : "NEEDS CLARIFICATION"}</div>
+        <div className="question"><div className="tag">DECISION {number(index)} / {answers[selected] ? "CLIENT ANSWER" : piece.type === "confirmed" && !unanswered(piece,answers) ? "CONFIRMED" : "NEEDS CLARIFICATION"}</div>
           {unanswered(piece,answers) && blockerReason(piece) &&
             <p className="hint"><b>Estimation blocker</b> · {blockerReason(piece)}</p>}
           {piece.fork && piece.question && !piece.reply

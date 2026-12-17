@@ -1,0 +1,74 @@
+import {test,expect} from "@playwright/test";
+import {randomUUID} from "node:crypto";
+
+test("dark mode persists on the mobile brief",async ({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/?demo=1");
+  const toggle = page.locator("header").getByRole("button",{name:"Dark mode"});
+  await expect(toggle).toHaveText("");
+  await toggle.click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass("dark");
+  await page.screenshot({path:"test-results/dark-review.png",fullPage:true});
+  await page.getByRole("button",{name:"Brief",exact:true}).click();
+  await expect(page.getByText("Print / Save PDF")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
+  const name = randomUUID().slice(0,14);
+  const password = randomUUID();
+  const response = await page.request.post("/api/account",{headers:{origin:baseURL!},data:{
+    name,password,email:name+"@example.com",action:"register"
+  }});
+  expect(response.ok()).toBeTruthy();
+  await page.route("**/api/analyse",route=>route.fulfill({status:503,json:{error:"Unavailable"}}));
+  await page.goto("/");
+  await expect(page.getByRole("button",{name:"My Projects"})).toBeVisible();
+  await expect(page.locator("input[type=file]")).toHaveCount(0);
+  await page.locator("#request").fill("Build a film directory");
+  await expect(page.locator("#request")).toHaveValue("Build a film directory");
+  await page.getByText("Find the missing pieces").click();
+  await page.getByText("Draft manually").click();
+  await page.locator("#brief").fill("Revised scope");
+  await expect(page.locator("footer")).toContainText("Version saved");
+  await page.reload();
+  const projects = page.locator("header").getByRole("button",{name:"My projects"});
+  await expect(projects).toHaveText("My Projects");
+  await projects.click();
+  await page.getByText("Resume",{exact:true}).click();
+  await expect(page.locator("#brief")).toHaveValue("Revised scope");
+  await page.locator("#brief").fill("Add a membership portal");
+  await expect(page.locator("footer")).toContainText("Version saved");
+  await projects.click();
+  const dashboard = page.getByRole("region",{name:"My projects"});
+  await dashboard.getByText("Rename").click();
+  const title = page.getByRole("textbox",{name:"Project name"});
+  await title.fill("   ");
+  await title.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("Enter a project name.");
+  await title.fill("Film site");
+  await title.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.reload();
+  await projects.click();
+  await expect(dashboard.getByText("Film site",{exact:true})).toBeVisible();
+  await dashboard.getByText("Resume",{exact:true}).click();
+  await expect(page.locator("#brief")).toHaveValue("Add a membership portal");
+  await projects.click();
+  await dashboard.getByText("Duplicate").click();
+  await dashboard.getByRole("article").first().getByText("Archive").click();
+  await dashboard.getByLabel("Show").selectOption("Archived");
+  await expect(dashboard.getByText("Film site copy")).toBeVisible();
+  await dashboard.getByLabel("Show").selectOption("History");
+  await dashboard.getByText("Compare with current").last().click();
+  await expect(page.locator(".scopeChanges")).toContainText("Possible extra work");
+  await expect(page.locator("footer")).toContainText("Version saved");
+  await page.getByRole("button",{name:"Profile"}).click();
+  await page.getByRole("button",{name:"Account settings"}).click();
+  await page.getByText("Delete account").click();
+  await page.getByLabel("Current password").fill(password);
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Delete account"}).click();
+  await expect(page.getByRole("button",{name:"Sign in"})).toBeVisible();
+});

@@ -34,7 +34,7 @@ const clinic = {
   ],
 };
 
-for (const width of [375, 768, 1440]) {
+for (const width of [320, 375, 430, 768, 1024, 1440]) {
   test(`clinic review with keyboard at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const capture = async (name: string) => {
@@ -71,5 +71,29 @@ for (const width of [375, 768, 1440]) {
     await expect(page.locator(".listPreview li")).toHaveText(contact);
     await page.getByRole("button", {name:"Preview"}).click();
     await capture("05-brief");
+    if (width === 375) {
+      const projects = page.getByRole("button", {name:"My projects"});
+      await expect(projects).toHaveCount(0);
+      await page.route("**/api/account**", route => route.fulfill({json:{name:"demo",versions:[]}}));
+      await page.getByRole("button",{name:"Sign in"}).click();
+      await page.getByLabel("Username").fill("demo");
+      await page.getByLabel("Password",{exact:true}).fill("demo");
+      await page.getByRole("dialog").getByRole("button",{name:"Sign in"}).click();
+      await projects.click();
+      await page.getByText("Save current version").click();
+      await page.getByRole("button",{name:"Brief",exact:true}).click();
+      await page.getByText("Edit brief", {exact:true}).click();
+      await page.locator("#brief").fill("Changed draft");
+      await projects.click();
+      await page.getByText("Compare with current").click();
+      await expect(page.locator(".comparison mark").last()).toHaveText("+ Changed draft");
+      await projects.click();
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByText("Resume", {exact:true}).click();
+      await expect(page.locator("#brief")).toHaveValue(/Reception will call/);
+      const download = page.waitForEvent("download");
+      await page.getByText("Download for Word", {exact:false}).click();
+      expect((await download).suggestedFilename()).toBe("BriefReady.rtf");
+    }
   });
 }

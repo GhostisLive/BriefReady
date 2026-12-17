@@ -1,5 +1,33 @@
 import { expect, test } from "@playwright/test";
 
+test("stopping analysis and waiting for a retry preserve the request", async ({page}) => {
+  await page.setViewportSize({width:360,height:740});
+  await page.goto("/");
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/analyse", route => route.fulfill({
+    status:429, headers:{"Retry-After":"3"}, json:{error:"Provider limit reached."}
+  }));
+  await page.route("**/api/analyse", async route => {
+    await pending;
+    await route.abort();
+  }, {times:1});
+  const source = "Create a gallery for a pottery studio.";
+  await page.locator("#request").fill(source);
+  const started = page.waitForRequest("**/api/analyse");
+  await page.getByText("Find the missing pieces").click();
+  await started;
+  await page.getByRole("button",{name:"Stop analysis"}).click();
+  release();
+  await expect(page.getByRole("status")).toHaveText("Analysis stopped.");
+  const retry = page.getByRole("button",{name:"Retry analysis"});
+  await retry.click();
+  await expect(page.getByRole("button",{name:/Retry in \d+s/})).toBeDisabled();
+  await expect(page.getByText("Draft manually")).toBeEnabled();
+  await expect(retry).toBeEnabled({timeout:8000});
+  await expect(page.locator("#request")).toHaveValue(source);
+});
+
 test("recovery keeps the request through timeout, throttling and malformed output", async ({page}) => {
   await page.route("**/api/analyse", async route => {
     const status = results.shift();

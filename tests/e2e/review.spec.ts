@@ -227,7 +227,7 @@ test("editing a confirmed finding preserves evidence and removes checklist eligi
   await page.getByText("Copy open questions").click();
   await expect(page.getByLabel("Copy manually")).toHaveValue(/What should change/);
   await page.getByText("Open project brief").click();
-  await expect(page.getByLabel("BAKERY WEBSITE")).toHaveValue(/New shop.*To be confirmed/);
+  await expect(page.getByLabel("BAKERY WEBSITE",{exact:true})).toHaveValue(/New shop.*To be confirmed/);
   await expect(page.getByRole("checkbox")).toHaveCount(2);
 });
 
