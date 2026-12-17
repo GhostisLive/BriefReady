@@ -154,6 +154,32 @@ Use the [three-minute clinic demo](tests/e2e/demo.md) for a repeatable walkthrou
 
 The [five-case synthetic example](tests/e2e/pilot-synthetic.md) demonstrates how the calculator handles assistance and incomplete tasks. All inputs are invented for testing. Run `node tests/e2e/score-pilot.mjs tests/e2e/pilot-synthetic.md` to reproduce the example.
 
+## Round 3 review and evaluation
+
+Review shows estimation blockers and the reason each affects pricing. Set priority within the conflict, blocker or preference group under Edit client questions. Accepting or reopening a reply recalculates the queue. Add revised reply previews linked work before submission. Shared question IDs link automatically. Select other affected decisions manually. Earlier versions stay in this session until refresh.
+
+On 17 December 2026 the live Groq run on the frozen 100 synthetic requests across ten industries validated 99 drafts. The requests use ten repeated templates. The scorer verifies source offsets and compares labels after normalizing case, terminal punctuation, leading action verbs and articles.
+
+| Measure | Observed |
+| --- | --- |
+| Explicit deliverable recall | 244/250 (97.6%) |
+| Evidence matches | 309/320 |
+| Status matches | 309/320 |
+| Category matches | 305/320 |
+| Omitted labels | 11, including three from failed request 73 |
+| Duplicate label matches | 0 |
+| Unsupported confirmed deliverables | 1 |
+
+The safety gate failed. Request 68 combined two actions with a tracking exclusion. The remaining omissions came from requests 15, 25, 44, 54, 65, 73 and 79. The run used the first revised prompt. Subsequent changes shortened the prompt and tightened action splitting. A local regression test now separates the exclusion. A fresh live score for those changes is pending.
+
+Run the live evaluation with `TEST_ROUND3=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/round3.test.ts`. This sends the frozen synthetic set to Groq. The local 20-finding browser scenario runs with `npm run test:e2e -- revisions` after building.
+
+## Accounts and request history
+
+Choose Sign in → Create account. Signed-in users can save a request manually. Live submissions save the original text before analysis, including when analysis fails. Request history lets users reopen and delete their own entries. Reviews and edited briefs remain in the current session. Sign out clears the workspace.
+
+The Node server uses SQLite at `.briefready/history.sqlite`. Use a persistent writable disk for accounts and history. Passwords use salted scrypt hashes. Request text is stored as plaintext in the database. The browser test server uses an in-memory database.
+
 ## Team
 
 Binary Beans · Rwitabrato Hanpal and Anushka Ghosh

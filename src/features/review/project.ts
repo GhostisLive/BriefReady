@@ -4,6 +4,9 @@ import { fixture, sample } from "./example";
 export type Piece = {
   category?: ReturnType<typeof parseDraft>["findings"][number]["category"];
   development?: boolean;
+  priority?: "first" | "normal" | "later";
+  history?: NonNullable<Piece["reply"]>[];
+  relatedHistory?: {text:string; question:string}[];
   findingDraft?: string;
   answerDraft?: string;
   statement?: string; deliverable?: boolean; constraint?: boolean; preference?: boolean; reviewed?: boolean; conflict?: boolean;
@@ -117,11 +120,34 @@ export function priority(p: Piece) {
 
 export function blockerProgress(open: Piece[]) {
   const count = open.filter(p=>priority(p)===priorities[0]).length;
-  return count === 1 ? "1 estimation blocker left" : count + " estimation blockers left";
+  return count === 1 ? "1 estimation blocker" : count + " estimation blockers";
+}
+
+export function blockerReason(p: Piece) {
+  if (p.conflict) return "Conflicting instructions change which work to price.";
+  if (p.preference || p.development) return "";
+  if (p.fork) return "The alternatives require different implementation work.";
+  switch (p.category ?? p.key) {
+    case "deadline": case "timing": return "The schedule determines staffing and rush costs.";
+    case "budget": case "constraint": return "Constraints determine which options fit the estimate.";
+    case "content": case "dependency": return "Ownership and access determine external effort and lead time.";
+    case "acceptance": return "Completion criteria determine testing and revision effort.";
+    default: return "The answer determines what work to include in the estimate.";
+  }
+}
+
+export function affectedKeys(piece: Piece, pieces: Piece[]) {
+  return pieces.filter(p => p.key === piece.key || piece.affected?.includes(p.key) ||
+    (piece.questionId && p.questionId === piece.questionId)).map(p => p.key);
+}
+
+function rank(p: Piece) {
+  const group = p.conflict || p.fork ? 0 : p.development ? 2 : p.preference ? 3 : 1;
+  return group * 3 + (p.priority === "first" ? 0 : p.priority === "later" ? 2 : 1);
 }
 
 export function openQuestions(pieces: Piece[], answers: Answers) {
-  return pieces.filter(p => unanswered(p, answers)).sort((a,b) => priorities.indexOf(priority(a)) - priorities.indexOf(priority(b)));
+  return pieces.filter(p => unanswered(p, answers)).sort((a,b) => rank(a) - rank(b));
 }
 
 export function candidate(p: Piece) {
@@ -132,7 +158,7 @@ export function candidate(p: Piece) {
     if (reply.affectedFindingIds && !reply.affectedFindingIds.includes(p.key)) return;
     const text = reply.text.trim();
     if (!checklistWording(text) || /\b(no|not|never|without|remove|omit|exclude|disable|cancel|don’t|don't)\b/i.test(text)) return;
-    if (!/^(?:please )?(?:build|create|design|implement|add|include|provide|collect|send|display|show|allow|support|enable|reserve|request|track|integrate|deliver|generate|export|accept|process|hold|confirm)\s+[a-z]/i.test(text)) return;
+    if (!/^(?:please )?(?:build|create|publish|design|implement|add|include|provide|collect|send|display|show|allow|support|enable|reserve|request|track|integrate|deliver|generate|export|accept|process|hold|confirm)\s+[a-z]/i.test(text)) return;
     const context = [p.name,...p.evidence.map(e=>e.quote),p.fork?.first,p.fork?.second].join(" ").toLowerCase();
     const booking = /\b(?:book(?:ing|ings|ed)?|appointments?|reserv(?:e|ations?))\b/i;
     if (booking.test(context) && (booking.test(text) || /\b(?:slots?|times?|availability)\b/i.test(text))) return text;
@@ -192,12 +218,23 @@ export function compose(project: Project, answers: Answers) {
 
 export function updatePieces(pieces: Piece[], key: string, patch: Partial<Piece>) {
   const reply = patch.reply;
+  const submitting = "answerDraft" in patch && reply && !reply.reviewed;
+  const reopening = "reply" in patch && !reply;
   return pieces.map(p => {
-    if (p.key === key) return {...p,...patch};
-    if (!("answerDraft" in patch) || !reply || reply.reviewed || !reply.affectedFindingIds?.includes(p.key)) return p;
+    if (p.key === key) {
+      const next = {...p,...patch};
+      if (p.reply && (reopening || submitting)) next.history = [...(p.history ?? []),p.reply];
+      if (reply?.reviewed) next.conflict = false;
+      const previous = next.history?.findLast(version => version.reviewed);
+      if (submitting && previous && previous.text !== reply.text) next.conflict = true;
+      return next;
+    }
+    if (!submitting || !reply.affectedFindingIds?.includes(p.key)) return p;
     return {...p, type:"unclear" as const, reviewed:false, conflict:true,
       question:p.question || "What should change about " + p.name + "?",
+      relatedHistory:p.revision ? [...(p.relatedHistory ?? []),p.revision] : p.relatedHistory,
       revision:{text:reply.text,question:reply.question},
-      reply:p.reply && {...p.reply,reviewed:false}};
+      history:p.reply ? [...(p.history ?? []),p.reply] : p.history,
+      reply:undefined};
   });
 }

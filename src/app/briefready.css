@@ -680,3 +680,16 @@ body {
 @container (max-width: 345px) {
   .fork .options { grid-template-columns: 1fr }
 }
+.priorityRow { padding: 16px 0; border-top: 1px solid #d7d2c1 }
+.priorityRow select { max-width:100%; padding:8px; background:transparent; color:inherit; border:1px solid #829182; border-radius:6px; font:inherit }
+.priorityRow .hint { margin: 0; line-height:1.45 }
+.briefready .accountPanel { margin:auto; width:min(92vw,480px); max-height:82dvh; border:1px solid #d7d4c9; border-radius:16px; padding:24px; background:#fffef9; color:#253e34; overflow-wrap:anywhere }
+.accountPanel::backdrop { background:#142d2480 }
+.accountPanel p { margin:14px 0; font-size:14px; line-height:1.5; white-space:pre-wrap }
+.accountPanel input { display:block; width:100%; padding:12px; margin:5px 0 14px; border:1px solid #829182; border-radius:8px; font:inherit }
+.accountPanel article { border-top:1px solid #d7d4c9; padding:16px 0 }
+.accountPanel article p { max-height:10em; overflow:auto }
+.accountPanel button + button { margin-left:14px }
+.accountPanel [role=alert] {color:#96351c}
+.saveRow { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin:12px 0; font-size:14px }
+@media(max-width:760px){.briefready .nav { order:3 } .briefready .accountButton { margin-left:auto }}

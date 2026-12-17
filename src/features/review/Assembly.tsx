@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
+import { affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
 
 function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
   const spans = [...piece.evidence].sort((a,b) => a.start-b.start);
@@ -52,6 +52,7 @@ function ForkQuestion({text}: {text: string}) {
 
 function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; update: Update }) {
   const {key, fork, reply} = piece;
+  const links = affectedKeys(piece,pieces);
   const value = piece.answerDraft ?? "";
   const [ack, setAck] = useState(false);
   const pending = reply && /\b(?:undecided|not sure|not decided|haven[’']t decided|tbd|to be confirmed|don[’']t know)\b/i.test(reply.text);
@@ -102,12 +103,19 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
           </>}
         </div>)}</div>
     </fieldset>}
+    {!!piece.history?.length && <section aria-label="Reply history">
+      <h3>Earlier replies</h3>
+      {piece.history.map((old,i) => <p key={i}><b>Version {i+1} · {old.reviewed ? "Accepted" : "Unresolved"}</b><br/>{old.question}<br/>{old.text}
+        {old.affectedFindingIds && old.affectedFindingIds.length>1 && <><br/>Affected decisions · {pieces.filter(p=>old.affectedFindingIds?.includes(p.key)).map(p=>p.name).join(", ")}</>}
+      </p>)}
+    </section>}
+    {piece.relatedHistory?.map((old,i) => <p key={i}>Earlier linked reply · {old.question}<br/>{old.text}</p>)}
     {piece.revision && <p className="evidence"><b>Related client reply</b><br/>{piece.revision.question}<br/>{piece.revision.text}</p>}
     {piece.conflict && !reply && <strong role="alert">Conflicting request evidence. Check the highlighted wording before recording a reply.</strong>}
-    {reply ? <div className={reply.reviewed ? "evidence accepted" : "evidence"}>
+    {reply && piece.answerDraft === undefined ? <div className={reply.reviewed ? "evidence accepted" : "evidence"}>
       <h3 role="status">{reply.reviewed ? "Reviewed client reply" : "Review evidence"}</h3>
       <p className="replyGuide">{reply.reviewed
-        ? "Accepted for the brief. Reopen this decision if the client changes their answer."
+        ? "Accepted for the brief. Reopen it if the client changes their answer."
         : "Step 2 of 2 · Check the reply against the request. Accept it only if it resolves this decision."}</p>
       {reply.question !== piece.question && <p>{reply.question}</p>}
       {!reply.reviewed && <p><b>Original request</b><br/>{piece.evidence.map(e => e.quote).join(" / ") || "No quoted requirement"}</p>}
@@ -125,24 +133,35 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
         {pending && <p role="status">This answer leaves a decision open. Reopen it when the client clarifies.</p>}
         <button disabled={!!pending || (!!conflict && !ack)} className="primary fullwidth" onClick={() => update(key,{reply:{...reply, reviewed:true}})}>Accept reviewed reply</button>
       </>}
+      {reply.reviewed && <button className="outline" onClick={()=>{setAck(false); update(key,{answerDraft:""});}}>Add revised reply</button>}
       <button className="link" onClick={() => {setAck(false); update(key,{answerDraft:reply.text, reply:undefined, reviewed:false});}}>Reopen this decision</button>
     </div> : <form onSubmit={e => {
       e.preventDefault();
-      if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,questionId:piece.questionId ?? key,affectedFindingIds:[key,...(piece.affected ?? [])],text:value,reviewed:false}});
+      if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,questionId:piece.questionId ?? key,affectedFindingIds:links,text:value,reviewed:false}});
     }}>
+      {reply && <div className="evidence"><b>Current reply</b><p>{reply.text}</p>
+        <button type="button" className="link" onClick={()=>update(key,{answerDraft:undefined,affected:reply.affectedFindingIds?.filter(id=>id!==key)})}>Cancel revision</button></div>}
       <label className="replyLabel" htmlFor="client-answer">Client answer</label>
       <p id="reply-guide" className="replyGuide">Step 1 of 2 · Paste the client’s exact words. You’ll review them before adding them to the brief.</p>
-      <textarea id="client-answer" className="answer" aria-describedby="reply-guide" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
+      <textarea id="client-answer" className="answer" aria-label="Client answer" aria-describedby="reply-guide" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
       {pieces.length > 1 && <details>
         <summary>Does this reply affect other decisions?</summary>
         <p>Checked decisions reopen for separate review and leave the checklist.</p>
         {pieces.filter(p=>p.key !== key).map(p=><label key={p.key} style={{display:"block"}}>
-          <input type="checkbox" checked={piece.affected?.includes(p.key) ?? false} onChange={e=>{
+          <input type="checkbox" disabled={!!piece.questionId && piece.questionId===p.questionId} checked={links.includes(p.key)} onChange={e=>{
             const ids=piece.affected ?? [];
             update(key,{affected:e.target.checked ? [...ids,p.key] : ids.filter(id=>id!==p.key)});
           }}/> {p.name}
         </label>)}
       </details>}
+      {!!value.trim() && <section className="evidence" aria-label="Impact preview">
+        <h3>Decisions to review ({links.length})</h3>
+        {pieces.filter(p=>links.includes(p.key)).map(p=><p key={p.key}>
+          <b>{p.name}</b> · {p.key===key ? "Awaiting approval" : "Reopens for separate review"}
+          {p.reviewed && " · Removed from checklist"}
+          {p.key !== key && <><br/>{p.reply?.text || p.statement || p.why}</>}
+        </p>)}
+      </section>}
       <button className="primary fullwidth" disabled={!value.trim()}>Review client answer</button>
     </form>}
   </div>;
@@ -219,6 +238,8 @@ export default function Assembly({ project, answers, selected: active, select, u
       </section>
       {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}><h2>Original request</h2><SourceQuote project={project} piece={piece}/>
         <div className="question"><div className="tag">DECISION {number(index)} / {answers[selected] ? "CLIENT ANSWER" : piece.type === "confirmed" ? "CONFIRMED" : "NEEDS CLARIFICATION"}</div>
+          {unanswered(piece,answers) && blockerReason(piece) &&
+            <p className="hint"><b>Estimation blocker</b> · {blockerReason(piece)}</p>}
           {piece.fork && piece.question && !piece.reply
             ? <ForkQuestion key={piece.key + piece.question} text={piece.question}/>
             : <h2>{piece.question || piece.name}</h2>}
@@ -240,10 +261,20 @@ export default function Assembly({ project, answers, selected: active, select, u
         {!!open && <details className="reviewtools questions"><summary>Edit client questions <span>{open} open</span></summary>
           {pending.map((p,i) => <Fragment key={p.key}>
             {(!i || priority(pending[i-1]) !== priority(p)) && <h3 className="decisionGroup">{priority(p)}</h3>}
-            <label>{p.name}
-            <textarea className="answer" value={p.question ?? ""} maxLength={500} onChange={e => update(p.key,{question:e.target.value})}
-              onBlur={e => {if (!e.target.value.trim()) update(p.key,{question:"Could you clarify " + p.name + "?"});}}/>
-          </label></Fragment>)}
+            <div className="priorityRow">
+              <select aria-label={"Priority for " + p.name} value={p.priority ?? "normal"}
+                onChange={e=>update(p.key,{priority:e.target.value as Piece["priority"]})}>
+                <option value="first">Ask first in group</option>
+                <option value="normal">Normal priority</option>
+                <option value="later">Ask last in group</option>
+              </select>
+              <label>{priority(p) === priorities[2] ? "Preference" : priority(p) === priorities[1] ? "Development" : "Blocker"} · {p.name}
+                <textarea className="answer" value={p.question ?? ""} maxLength={500} onChange={e => update(p.key,{question:e.target.value})}
+                  onBlur={e => {if (!e.target.value.trim()) update(p.key,{question:"Could you clarify " + p.name + "?"});}}/>
+              </label>
+              {blockerReason(p) && <p className="hint">{blockerReason(p)}</p>}
+            </div>
+          </Fragment>)}
         </details>}
         <div className="actions flex"><button className="outline" disabled={!open} onClick={copy}>Copy open questions</button><span role="status">{notice}</span></div>
       </section>

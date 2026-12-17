@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Account, { accountAction } from "./Account";
 import Assembly from "./Assembly";
 import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions, blockerProgress, priorities } from "./project";
 
@@ -12,6 +13,8 @@ export default function Workspace({ initialDemo }: { initialDemo: boolean }) {
 }
 
 function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: () => void }) {
+  const [name,setName] = useState<string|null>(null);
+  const [saved,setSaved] = useState("");
   const [screen, setScreen] = useState<Screen>(initialDemo ? "Review" : "Request");
   const [project, setProject] = useState<Project | null>(initialDemo ? example : null);
   const [sample, setSample] = useState<Project | null>(initialDemo ? example : null);
@@ -44,6 +47,11 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
     setPreview(false);
     setCopied("");
   }
+  async function saveRequest() {
+    if (!name || !input.trim() || saved===input) return;
+    await accountAction({action:"save",name,body:input});
+    setSaved(input);
+  }
   async function submit() {
     notify("");
     if (!input.trim()) {
@@ -58,6 +66,7 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
     try {
       let next = sample ?? example;
       if (!demo) {
+        await saveRequest();
         const response = await fetch("/api/analyse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({text: input}), signal: AbortSignal.timeout(35000) });
         const result = await response.json().catch(() => { throw new Error("The analysis service returned an unreadable response."); });
         if (!response.ok) throw new Error(result.error || "Analysis failed. Please try again.");
@@ -80,7 +89,7 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
     if (!project) return;
     setProject(current => current && ({...current, pieces: updatePieces(current.pieces,key,patch)}));
     setCopied("");
-    if (manual !== null && ("question" in patch || "reply" in patch || "edit" in patch)) setStale(true);
+    if (manual !== null && ("priority" in patch || "question" in patch || "reply" in patch || "edit" in patch)) setStale(true);
     setFallback("");
     notify("");
   }
@@ -122,7 +131,20 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
       <rect x="18" y="18" width="11" height="11" rx="2" fill="none" stroke="#253E34" strokeWidth="2" strokeDasharray="3 2"/>
     </svg>briefready.</div>
     <nav className="nav" aria-label="Project workflow">{(["Request","Review","Brief"] as const).map(s =>
-      <button key={s} aria-current={s === screen ? "page" : undefined} disabled={busy || (s === "Review" && !pieces.length) || (!project && s !== "Request")} className={s === screen ? "active" : ""} onClick={() => navigate(s)}>{s}</button>)}</nav></header>
+      <button key={s} aria-current={s === screen ? "page" : undefined} disabled={busy || (s === "Review" && !pieces.length) || (!project && s !== "Request")} className={s === screen ? "active" : ""} onClick={() => navigate(s)}>{s}</button>)}</nav>
+    <Account name={name} setName={setName} busy={busy} restore={body=>{
+      if ((project || input.trim() && input!==body) && !confirm("Replace the current request and any unsaved work?")) return false;
+      setProject(null);
+      setSample(null);
+      setManual(null);
+      setInput(body);
+      setSaved(body);
+      setPrevious("");
+      setFailed(false);
+      setStale(false);
+      navigate("Request");
+      return true;
+    }}/></header>
     <main key={screen} className="body">
     {screen === "Request" && <div className="intake">
       <section><h1>Every project<br/>has missing<br/><span className="accent">pieces.</span></h1>
@@ -150,6 +172,15 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
         <textarea id="request" ref={request} aria-describedby="privacy count" placeholder="Paste your client’s request here…" maxLength={10000} disabled={busy} value={input} onChange={e => {setInput(e.target.value); setFailed(false); notify("");}}/>
         <div id="count" className="count">{input.length >= 9500 && <strong>{10000-input.length} {input.length === 9999 ? "character" : "characters"} left · </strong>}{input.length.toLocaleString("en-US")} / 10,000</div>
         <div className="disclosure" id="privacy">{demo ? <>Offline preview · <button type="button" className="link" onClick={() => {setSample(null); setFailed(false); if (input === sample.source) setInput(previous); notify("");}}>Use live analysis</button></> : <><strong>Remove sensitive details first.</strong> Live analysis sends your request to Groq (GPT-OSS).</>}</div>
+        {name && !demo && <div className="saveRow">
+          <span>Live requests save to {name} before analysis.</span>
+          <button type="button" className="link" disabled={busy || !input.trim() || saved===input} onClick={async()=>{
+            setBusy(true);
+            try { await saveRequest(); notify("Request saved."); }
+            catch { notify("Could not save. Check your account and try again."); }
+            finally { setBusy(false); }
+          }}>{saved===input && saved ? "Saved" : "Save request"}</button>
+        </div>}
         {busy && <progress className="fullwidth" aria-label="Analysing request"/>}
         <p role="status" className="feedback">{busy ? "Checking the request for evidence and open questions…" : notice}</p>
         {failed && !demo && <p>Your request is still here. Retry or start a draft from the original text.</p>}
@@ -227,7 +258,7 @@ function ProjectSession({ initialDemo, reset }: { initialDemo: boolean; reset: (
     {project && <button className="link resetProject" disabled={busy} onClick={() => {
       if (window.confirm("Discard this request, answers and edits and start a new project?")) reset();
     }}>Start new project</button>}
-    </main><footer className="footer"><span>Refreshing clears this session.</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
+    </main><footer className="footer"><span>{name ? "Only saved request text survives refresh." : "Refreshing clears this session."}</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
       <span className="mono" aria-live="polite">{project ? "DRAFT · " + open.length + " OPEN DECISION" + (open.length === 1 ? "" : "S") : "DRAFT"}</span>
     </footer>
   </div>;

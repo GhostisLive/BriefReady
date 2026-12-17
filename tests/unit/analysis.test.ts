@@ -729,3 +729,47 @@ it("consolidates design and access questions without discarding other gallery de
   expect(draft.findings.some(f=>f.topic==="Download size")).toBe(true);
   expect(draft.findings.some(f=>f.topic==="Gallery security")).toBe(false);
 });
+
+it("splits independent actions and removes overlapping provider duplicates",async()=>{
+  const text="Publish the timetable; Add the map and display the address.";
+  provider([explicit(text),explicit("Publish the timetable")]);
+  const draft=await analyse(text);
+  expect(draft.findings.map(f=>f.statement)).toEqual(["Publish the timetable;","Add the map","display the address."]);
+  for (const f of draft.findings) {
+    const span=f.evidence[0];
+    expect(text.slice(span.start,span.end)).toBe(f.statement);
+  }
+});
+
+it.each(["Design and build a dashboard.", "Publish the timetable and show prices after approval."])(
+  "retains shared objects and conditions in %s",async text=>{
+    provider([explicit(text)]);
+    expect((await analyse(text)).findings.map(f=>f.statement)).toEqual([text]);
+  }
+);
+
+it("isolates a trailing prohibition from two confirmed actions",async()=>{
+  const span = "Show the consultation form; Provide the attorney directory. No tracking.";
+  provider([explicit(span), {...explicit("No tracking."),category:"constraint"}]);
+  const draft = await analyse("For our law firm website.\n"+span);
+  expect(draft.findings.filter(f=>f.status==="confirmed").map(f=>[f.statement,f.category])).toEqual([
+    ["Show the consultation form;","deliverable"],
+    ["Provide the attorney directory.","deliverable"],
+    ["No tracking.","constraint"],
+  ]);
+  expect(exportBrief(draft,new Set(draft.findings.map(f=>f.id))).checklist).not.toContain("tracking");
+});
+
+it("preserves original offsets across whitespace changes",async()=>{
+  const text = "📍 Add  a\nmap.";
+  provider([explicit("Add a map.")]);
+  expect((await analyse(text)).findings[0].evidence[0]).toMatchObject({start:3,end:text.length,quote:text.slice(3)});
+});
+
+it("retains verified findings and signals partial recovery after a failed retry",async()=>{
+  provider([explicit("Add a map."),explicit("Add payments.")]);
+  const draft=await analyse("Add a map. Discuss pricing.");
+  expect(draft.findings.map(f=>f.status)).toEqual(["confirmed","missing"]);
+  expect(JSON.stringify(draft)).not.toContain("payments");
+  expect(draft.questions[0].text).toContain("could not be verified");
+});

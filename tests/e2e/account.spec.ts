@@ -1,0 +1,52 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+test("private request history survives sign out and prevents cross-account deletion",async({page,browser,baseURL})=>{
+  const name = randomUUID().slice(0,18);
+  const password = randomUUID().slice(0,4);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/");
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button",{name:"Sign in"}).click();
+  await dialog.getByRole("button",{name:"Create account"}).click();
+  const email = name+"@example.com";
+  await dialog.getByLabel("Email").fill(email);
+  await dialog.getByLabel("Username").fill(name);
+  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByRole("button",{name:"Create account"}).click();
+  await expect(dialog).toBeHidden();
+  const input=page.locator("#request");
+  await input.fill("Design a museum catalog.");
+  await page.getByText("Save request",{exact:true}).click();
+  await expect(page.getByText("Request saved.")).toBeVisible();
+  await page.getByRole("button",{name:"Request history"}).click();
+  const id = (await (await page.request.get("/api/account")).json()).items[0].id;
+  const other=await browser.newContext({baseURL,extraHTTPHeaders:{origin:baseURL!}});
+  const otherName="b"+name;
+  const short = await other.request.post("/api/account",{data:{
+    action:"register",name:otherName,email:"b"+email,password:password.slice(0,3)
+  }});
+  expect(short.status()).toBe(400);
+  const register = (email?:string)=>other.request.post("/api/account",{data:{action:"register",name:otherName,password,email}});
+  expect((await register()).status()).toBe(400);
+  expect((await register("invalid")).status()).toBe(400);
+  expect((await register(email.toUpperCase())).status()).toBe(409);
+  expect((await register("b"+email)).ok()).toBeTruthy();
+  expect((await (await other.request.get("/api/account")).json()).items).toEqual([]);
+  await other.request.post("/api/account",{data:{action:"delete",name:otherName,id}});
+  await other.close();
+  await dialog.getByText("Sign out").click();
+  await expect(page.getByRole("button",{name:"Sign in"})).toBeVisible();
+  await page.getByRole("button",{name:"Sign in"}).click();
+  await dialog.getByLabel("Username").fill(name);
+  await dialog.getByLabel("Password").fill(password);
+  await dialog.getByRole("button",{name:"Sign in"}).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button",{name:"Request history"}).click();
+  await dialog.getByText("Open request").click();
+  await expect(input).toHaveValue("Design a museum catalog.");
+  await page.getByRole("button",{name:"Request history"}).click();
+  page.once("dialog", d=>d.accept());
+  await dialog.getByText("Delete").click();
+  await expect(dialog.getByText("No saved requests yet.")).toBeVisible();
+});
