@@ -19,7 +19,7 @@ export type Piece = {
   key: string; name: string; type: "confirmed" | "unclear" | "missing";
   why: string; question?: string; evidence: readonly { quote: string; start: number; end: number }[];
 };
-export type Project = { title: string; overview: string; source: string; pieces: Piece[]; demo: boolean };
+export type Project = { assumptions?: string; dismissed?: Piece[]; title: string; overview: string; source: string; pieces: Piece[]; demo: boolean };
 export type Answers = Record<string, string>;
 
 export const example: Project = {
@@ -51,6 +51,21 @@ export const examples = [
     "Appointment booking", "What happens after a patient chooses a time?", {
       first:"Request a time", firstImplication:"Staff review requests and confirm by phone.",
       second:"Reserve a slot", secondImplication:"Check live availability and confirm immediately.",
+    }),
+  bookingExample("Training portal", "Build a course catalogue for our school.", "Let students enrol in classes.",
+    "Class enrolment", "When is a student guaranteed a place?", {
+      first:"Apply for approval", firstImplication:"Teachers review applications before confirming places.",
+      second:"Enrol instantly", secondImplication:"Check capacity and update the class roster immediately.",
+    }),
+  bookingExample("Hotel reservations", "Build a hotel website with a room gallery.", "Let guests book rooms.",
+    "Room booking", "How should the hotel confirm a room?", {
+      first:"Request dates", firstImplication:"Reception checks availability and replies by email.",
+      second:"Confirm online", secondImplication:"Check the room inventory and reserve dates immediately.",
+    }),
+  bookingExample("Freight tracking", "Create a shipment dashboard.", "Let customers track deliveries.",
+    "Delivery tracking", "How often should shipment locations update?", {
+      first:"Milestone updates", firstImplication:"Show the latest scan from each depot.",
+      second:"Live map", secondImplication:"Connect to vehicle location data and refresh the route.",
     }),
   bookingExample("Online shop", "Create a shop with a product catalogue.", "Let customers reserve items.",
     "Item reservations", "How should a reservation affect available stock?", {
@@ -116,6 +131,19 @@ export function priority(p: Piece) {
   if (p.preference) return priorities[2];
   if (p.development) return priorities[1];
   return priorities[0];
+}
+
+export function projectProgress(project: Project) {
+  const answers = Object.fromEntries(project.pieces.flatMap(p => p.reply?.reviewed ? [[p.key,p.reply.text]] : []));
+  const pending = openQuestions(project.pieces,answers);
+  const total = project.pieces.length;
+  return {total, covered:total-pending.length, blockers:pending.filter(p=>priority(p)===priorities[0]).length};
+}
+
+export function readiness(open: Piece[]) {
+  return open.some(piece => priority(piece) === priorities[0])
+    ? "Resolve blockers before estimating"
+    : "Ready to estimate";
 }
 
 export function blockerProgress(open: Piece[]) {
@@ -192,8 +220,13 @@ export function compose(project: Project, answers: Answers) {
   const open = openQuestions(project.pieces, answers);
   const confirmed = project.pieces.filter(p => p.type === "confirmed");
   const answered = project.pieces.filter(p => answers[p.key]);
-  const constraints = confirmed.filter(p => p.constraint).map(p => "• " + p.statement);
-  const scope = confirmed.filter(p => !p.constraint).map(p => {
+  const restrictions = confirmed.filter(p => p.constraint);
+  const excluded = restrictions.filter(p => /^(no |without |exclude|omit |do not |never |out of scope)/i.test(p.statement?.trim() ?? ""));
+  const constraints = restrictions.filter(p=>!excluded.includes(p)).map(p => "• " + p.statement);
+  const dependencies = confirmed.filter(p=>p.category==="dependency");
+  const clientOwned = dependencies.filter(p=>/\b(client|we will|we'll|we provide|our team)\b/i.test(p.statement ?? ""));
+  const external = dependencies.filter(p=>!clientOwned.includes(p));
+  const scope = confirmed.filter(p => !p.constraint && !dependencies.includes(p)).map(p => {
     const quotes = p.evidence.map(e => "“" + e.quote + "”").join(" ");
     return `• ${p.name}\n  ${quotes}`;
   });
@@ -209,6 +242,10 @@ export function compose(project: Project, answers: Answers) {
     project.overview,
     "Confirmed scope",
     scope.join("\n\n") || "No scope confirmed yet.",
+    ...(excluded.length ? ["Exclusions", excluded.map(p=>"• "+p.statement).join("\n")] : []),
+    ...(clientOwned.length ? ["Client responsibilities", clientOwned.map(p=>"• "+p.statement).join("\n")] : []),
+    ...(project.assumptions?.trim() ? ["Assumptions to confirm", project.assumptions.trim()] : []),
+    ...(external.length ? ["Dependencies", external.map(p=>"• "+p.statement).join("\n")] : []),
     ...(constraints.length ? ["Confirmed constraints", constraints.join("\n")] : []),
     ...(replies.length ? ["Client answers", replies.join("\n")] : []),
     "Open decisions and client questions",

@@ -1,6 +1,6 @@
 # BriefReady • Three-minute walkthrough
 
-Use the five screenshots below for a timed presentation. They show a synthetic clinic request with a fixed analysis response. The browser runs the actual review and export UI. To refresh the captures after a production build, set `$env:CAPTURE_DEMO="1"` in PowerShell and run `npm.cmd run test:e2e -- demo.spec.ts`.
+Use the six screenshots below for a timed presentation. They show a synthetic clinic request with a fixed analysis response. The browser runs the actual review and export UI. To refresh the captures after a production build, set `$env:CAPTURE_DEMO="1"` in PowerShell and run `npm.cmd run test:e2e -- demo.spec.ts`.
 
 For a live walkthrough, open Request in a fresh session, select **Clinic website** under **Offline example** and click **Find the missing pieces**. Start from Request to show where the example text came from. Keep this page and the screenshots available as a backup for the presentation.
 
@@ -26,9 +26,13 @@ Show the acknowledgement and disabled acceptance button.
 
 “After review, we can see the client’s exact words against the booking decision. We can reopen it if the client changes direction. The launch date is still outstanding. We can edit the remaining question and copy it into our conversation with the clinic.”
 
-Point to the open count and question controls.
+Point to the updated blocker count. Use **Review next** to show how the next unresolved decision is selected, then return to Appointment booking.
 
-### 2:10–3:00 · [Brief and checklist](demo/05-brief.png)
+### 2:10–2:30 · [Compare a revision](demo/04-revision.png)
+
+Choose **Add revised reply** and enter “Reserve the selected slot immediately and send a confirmation.” Show the current and proposed replies alongside the list of affected decisions. Explain that immediate confirmation would change the booking workflow and the estimate. Choose **Cancel revision** to keep the accepted call-back plan.
+
+### 2:30–3:00 · [Brief and checklist](demo/05-brief.png)
 
 “We can edit the draft before sharing it. The launch date stays open, and the live calendar we considered never becomes a commitment. For the checklist, we choose each deliverable against its evidence. Here I’ve checked only the website and contact form. Including the reviewed booking reply requires a separate decision.”
 

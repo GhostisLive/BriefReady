@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { suggestAffected, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
+import { suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
 
 function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
   const spans = [...piece.evidence].sort((a,b) => a.start-b.start);
@@ -83,7 +83,7 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       </form>
     </details>
     {fork && !reply && <fieldset className="fork">
-      <legend>Compare possible meanings</legend>
+      <legend>Scope Fork · Compare possible meanings</legend>
       <p className="hint">Your choice is private. Only a reviewed client reply enters the brief.</p>
       <details>
         <summary>Compare dependencies before choosing</summary>
@@ -147,7 +147,9 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       e.preventDefault();
       if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,questionId:piece.questionId ?? key,affectedFindingIds:links,text:value,reviewed:false}});
     }}>
-      {reply && <div className="evidence"><b>Current reply</b><p>{reply.text}</p>
+      {reply && <div className="revisionPair" aria-label="Compare replies" role="group">
+        <div><b>Current reply</b><p>{reply.text}</p></div>
+        <div><b>Proposed reply</b><p>{value.trim() || "Enter the revised wording below."}</p></div>
         <button type="button" className="link" onClick={()=>update(key,{answerDraft:undefined,affected:reply.affectedFindingIds?.filter(id=>id!==key)})}>Cancel revision</button></div>}
       <label className="replyLabel" htmlFor="client-answer">Client answer</label>
       <p id="reply-guide" className="replyGuide">Step 1 of 2 · Paste the client’s exact words. You’ll review them before adding them to the brief.</p>
@@ -183,14 +185,17 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
   </div>;
 }
 
-export default function Assembly({ project, answers, selected: active, select, update, copy, brief, notice }: {
+export default function Assembly({ project, answers, selected: active, select, changeFindings, update, copy, brief, notice }: {
   project: Project; answers: Answers; selected: string; select: (key: string) => void;
-  update: Update; copy: () => void; brief: () => void; notice: string;
+  changeFindings: (pieces: Piece[], dismissed: Piece[]) => void; update: Update; copy: () => void; brief: () => void; notice: string;
 }) {
-  const { pieces } = project;
+  const { pieces, dismissed = [] } = project;
+  const [expanded,setExpanded] = useState(false);
+
   const [filter, setFilter] = useState("All");
   const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Compare meanings", ...priorities];
   const pending = openQuestions(pieces, answers);
+  const blockers = pending.filter(p=>priority(p)===priorities[0]);
   function matches(p: Piece, label: string) {
     if (label === "All") return true;
     if (label === priority(p)) return unanswered(p,answers);
@@ -212,16 +217,64 @@ export default function Assembly({ project, answers, selected: active, select, u
     if (mobile) inspector?.focus({preventScroll:true});
     inspector?.scrollIntoView({block:mobile ? "start" : "nearest"});
   }
+  function reveal(target: Piece) {
+    setFilter("All");
+    setExpanded(true);
+    requestAnimationFrame(() => {
+      moveTo(target);
+      document.getElementById("inspector")?.focus({preventScroll:true});
+    });
+  }
   const open = pending.length;
+  const next = pending[0];
   const number = (i: number) => String(i+1).padStart(2,"0");
   return <>
     <div className="reviewheading">
       <div>
         <h1>{project.title}</h1>
-        <strong aria-live="polite">{blockerProgress(pending)}</strong>
-        <p>{open ? `${open} of ${pieces.length} decisions still need clarification.` : "All tracked decisions are covered."}</p>
+        <div className="estimate" aria-live="polite">
+          <b>{pieces.length ? readiness(pending) : "No active decisions"}</b>
+          <strong>{blockerProgress(pending)}</strong>
+        </div>
+        <p>{!pieces.length ? "Restore a dismissed decision or add a requirement." : open ? `${open} of ${pieces.length} decisions still need clarification.` : "All tracked decisions are covered."}</p>
       </div>
-      <button className="primary" onClick={brief}>Open project brief →</button>
+      <div className="reviewNext">
+        {next && <button className="primary" onClick={() => reveal(next)}>Review next · {next.name} →</button>}
+        <button className={next ? "outline" : "primary"} onClick={brief}>Open project brief →</button>
+      </div>
+    </div>
+    <div className="reviewControls">
+      {blockers.length > 0 && <details className="blockerPanel">
+        <summary>What blocks the estimate? ({blockers.length})</summary>
+        {blockers.map(item=><button className="outline" key={item.key} onClick={()=>reveal(item)}>
+          <b>{item.name} →</b><span>{blockerReason(item)}</span>
+        </button>)}
+      </details>}
+      <details>
+        <summary>Add requirement</summary>
+        <form onSubmit={event=>{
+          event.preventDefault();
+          const form = event.currentTarget;
+          const name = String(new FormData(form).get("requirement")).trim();
+          if (!name) return;
+          const item: Piece = {key:crypto.randomUUID(), name, type:"missing", deliverable:true,
+            question:"Should the scope include “"+name+"”? Please confirm the work required.",
+            why:"Added during review. Confirm the scope with the client.", evidence:[]};
+          changeFindings([...pieces,item],dismissed);
+          form.reset();
+          form.closest("details")?.removeAttribute("open");
+          reveal(item);
+        }}>
+          <label>Work to confirm<input name="requirement" required maxLength={200} pattern=".*\S.*" placeholder="For example, a returns portal"/></label>
+          <button className="primary">Add for client review</button>
+        </form>
+      </details>
+      {!!dismissed.length && <details><summary>Dismissed ({dismissed.length})</summary>
+        {dismissed.map(item=><button className="outline" key={item.key} onClick={()=>{
+          changeFindings([...pieces,item],dismissed.filter(p=>p.key!==item.key));
+          reveal(item);
+        }}>Restore {item.name}</button>)}
+      </details>}
     </div>
     <div className="filters" role="group" aria-label="Filter decisions">
       {filters.map(label => {
@@ -234,13 +287,15 @@ export default function Assembly({ project, answers, selected: active, select, u
     </div>
     <div className="layout">
       <section id="decision-board" tabIndex={-1}><div className="flex boardlabel"><h2>Project decisions</h2>
-        <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length}/>
+        <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length || 1}/>
         <span>{pieces.length-open} of {pieces.length}</span></div>
-        {!visible.length && <button className="outline" onClick={() => setFilter("All")}>No matching decisions · Show all</button>}
+        {!!pieces.length && !visible.length && <button className="outline" onClick={() => setFilter("All")}>No matching decisions · Show all</button>}
+        {visible.length>8 && <button className="link" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded ? "Collapse decision list" : "Show all "+visible.length+" decisions"}</button>}
         <div className="board">{visible.map((p,i) => {
+          if (!expanded && i>=8 && p.key!==selected) return null;
           const answer = answers[p.key];
           const empty = unanswered(p,answers);
-          const classes = ["piece", !empty && !answer && "confirmed", empty && "empty", empty && p.type, answer && "resolved", p.key === selected && "selected"].filter(Boolean).join(" ");
+          const classes = ["piece", p.conflict && "conflicted", p.fork && !answer && "forkCard", !empty && !answer && "confirmed", empty && "empty", empty && p.type, answer && "resolved", p.key === selected && "selected"].filter(Boolean).join(" ");
           return <Fragment key={p.key}>
           {grouped && (!i || group(p)!==group(visible[i-1])) && <h3 className="decisionGroup">{group(p)}</h3>}
           <button id={"decision-" + pieces.indexOf(p)} className={classes} aria-pressed={p.key === selected} aria-controls="inspector" onClick={() => {
@@ -248,11 +303,15 @@ export default function Assembly({ project, answers, selected: active, select, u
           }}>
             <span className="mono">{number(pieces.indexOf(p))} / {answer ? "REVIEWED CLIENT ANSWER" : p.conflict ? "CONFLICT" : p.reply ? "REVIEW REPLY" : p.type.toUpperCase()}{p.fork && !answer && " · SCOPE FORK"}</span>
             <strong>{p.constraint && !answer ? "Constraint · " : ""}{p.name}</strong>
-            <small>{answer || p.evidence.map(e => "“"+e.quote+"”").join(" · ") || "Not provided"}</small>
+            {(answer || p.evidence.length > 0) && <small>{answer || p.evidence.map(e => "“"+e.quote+"”").join(" · ")}</small>}
           </button></Fragment>;
         })}</div>
       </section>
       {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}><h2>Original request</h2><SourceQuote project={project} piece={piece}/>
+        <div className="whyFinding">
+          <b>{piece.reply?.reviewed ? "Reviewed with client" : piece.conflict ? "Conflicting instructions" : piece.fork ? "Scope Fork" : "Why this classification"}</b>
+          <p>{piece.reply?.reviewed ? "The accepted reply is included in the brief." : piece.conflict ? "Check the new wording against earlier instructions before confirming scope." : piece.fork ? "The same request supports two workflows with different costs." : piece.type==="confirmed" ? "The highlighted wording explicitly states this requirement." : piece.type==="missing" ? "The request leaves this decision open." : "The wording allows more than one interpretation."}</p>
+        </div>
         <div className="question"><div className="tag">DECISION {number(index)} / {answers[selected] ? "CLIENT ANSWER" : piece.type === "confirmed" && !unanswered(piece,answers) ? "CONFIRMED" : "NEEDS CLARIFICATION"}</div>
           {unanswered(piece,answers) && blockerReason(piece) &&
             <p className="hint"><b>Estimation blocker</b> · {blockerReason(piece)}</p>}
@@ -263,6 +322,10 @@ export default function Assembly({ project, answers, selected: active, select, u
             <p className="rationale">{piece.edit ?? piece.why}</p>}
           <Inspector key={selected} pieces={project.pieces} piece={piece} update={update}/>
         </div>
+        <button className="link" onClick={()=>{
+          changeFindings(pieces.filter(p=>p.key!==selected),[...dismissed,piece]);
+          setFilter("All");
+        }}>Dismiss this finding</button>
         <div className="queue">
           <button type="button" className="link backToBoard" onClick={() => document.getElementById("decision-" + index)?.focus()}>
             Back to decision

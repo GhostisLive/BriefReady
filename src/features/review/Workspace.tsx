@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Account, { accountAction } from "./Account";
 import { ActionIcon, LibraryFilters, LibraryTitle, SavedTime } from "./Library";
 import Assembly from "./Assembly";
-import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions, blockerProgress, priorities } from "./project";
+import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions, projectProgress, readiness, blockerProgress, priorities } from "./project";
 
 type Screen = "Request" | "Review" | "Brief";
 type Snapshot = { id:string; revision:string; archived:boolean; created:number; project: Project; manual: string | null; stale: boolean; draft: string; status: string };
@@ -17,6 +17,25 @@ function titledVersion(version:Snapshot, title:string) {
     revision:crypto.randomUUID(),created:Date.now()};
 }
 
+const briefHeadings = ["Exclusions","Client responsibilities","Dependencies","Assumptions to confirm","Project overview","Original request","Confirmed scope","Confirmed constraints","Client answers","Open decisions and client questions","Client questions"];
+
+async function downloadDocx(text:string) {
+  const {Document,Paragraph,HeadingLevel,Packer} = await import("docx");
+  const children = text.split("\n").map((line,index)=>{
+    const section = briefHeadings.includes(line);
+    const heading = index===0 ? HeadingLevel.TITLE : section ? HeadingLevel.HEADING_1 :
+      priorities.some(label=>label===line) ? HeadingLevel.HEADING_2 : undefined;
+    return new Paragraph({text:line, heading, keepNext:!!heading,
+      spacing:{before:section ? 180 : 0, after:80, line:300}});
+  });
+  const blob = await Packer.toBlob(new Document({sections:[{children}]}));
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "BriefReady.docx";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+
 function downloadWord(text: string) {
   const content = text.replace(/[\\{}]|[^ -~]/g, character => {
     if (character === "\n") return "\\par\n";
@@ -24,8 +43,14 @@ function downloadWord(text: string) {
     const signed = (character.charCodeAt(0) << 16) >> 16;
     return "\\u" + signed + "?";
   });
+  const styled = content.split("\\par\n").map((line,index) => {
+    if (index === 0) return "{\\f1\\b\\cf1\\fs36 " + line + "}";
+    if (briefHeadings.includes(line) || priorities.some(label => label === line))
+      return "{\\f1\\b\\cf1\\fs26 " + line + "}";
+    return line;
+  }).join("\\par\n");
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob(["{\\rtf1\\ansi\\uc1\\fs24 ", content, "}"], {type:"application/rtf"}));
+  link.href = URL.createObjectURL(new Blob(["{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0 Georgia;}{\\f1 Arial;}}{\\colortbl;\\red37\\green62\\blue52;}\\margl1260\\margr1260\\f0\\fs23\\sa100\\sl320\\slmult1 ", styled, "}"], {type:"application/rtf"}));
   link.download = "BriefReady.rtf";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
@@ -97,6 +122,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
   const [comparison, setComparison] = useState<Snapshot | null>(null);
   const [projectId,setProjectId] = useState("");
   const [search,setSearch] = useState("");
+  const [sort,setSort] = useState("Last updated");
   const [filter,setFilter] = useState("Active");
   const [undo,setUndo] = useState<Project|null>(null);
   const [dark,setDark] = useState(false);
@@ -123,6 +149,13 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
   const [notice, notify] = useState("");
   const [saving, setSaving] = useState(false);
   const [analysis, setAnalysis] = useState<AbortController | null>(null);
+  const [elapsed,setElapsed] = useState(0);
+  useEffect(()=>{
+    if (!analysis) return;
+    const start = Date.now();
+    const timer = setInterval(()=>setElapsed(Math.floor((Date.now()-start)/1000)),1000);
+    return ()=>clearInterval(timer);
+  },[analysis]);
   const [retryIn, setRetryIn] = useState(0);
   const busy = saving || !!analysis;
   useEffect(() => {
@@ -134,12 +167,13 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
   const [stale, setStale] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
   const pieces = project?.pieces || [];
+  const hasReview = pieces.length>0 || !!project?.dismissed?.length;
   const answers = Object.fromEntries(pieces.flatMap(p => p.reply?.reviewed ? [[p.key, p.reply.text] as const] : []));
   const open = openQuestions(pieces, answers);
   const list = checklist(pieces);
   const eligible = pieces.filter(p => candidate(p));
   const selectedDeliverables = eligible.filter(p => p.reviewed);
-  const draft = manual ?? (project ? compose(project,answers) : "");
+  const draft = String(manual ?? (project ? compose(project,answers) : ""));
   const latest = useMemo(()=>{
     const seen = new Set<string>();
     return versions.filter(version=>{
@@ -153,10 +187,17 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
     if (filter!=="History" && version.archived!==(filter==="Archived")) return false;
     return (version.project.title+" "+version.draft+" "+version.project.source).toLowerCase().includes(search.trim().toLowerCase());
   });
+  if (sort==="Name") visible.sort((a,b)=>a.project.title.localeCompare(b.project.title));
+  if (sort==="Readiness") visible.sort((a,b)=>{
+    const left = projectProgress(a.project);
+    const right = projectProgress(b.project);
+    if (!left.total || !right.total) return Number(!!right.total)-Number(!!left.total);
+    return left.blockers-right.blockers || right.covered/right.total-left.covered/left.total;
+  });
   const remaining = open.length;
   const snapshot = useMemo(()=>project && ({
     project, manual, stale, draft, id:projectId, archived:false,
-    status: stale ? "Rebuild needed" : !project.pieces.length ? "Manual draft" : remaining ? remaining===1 ? "1 open decision" : remaining+" open decisions" : "Ready for review"
+    status: stale ? "Rebuild needed" : !project.pieces.length ? (project.dismissed?.length ? "All dismissed" : "Manual draft") : remaining ? remaining===1 ? "1 open decision" : remaining+" open decisions" : "Ready for review"
   }),[project,manual,stale,draft,projectId,remaining]);
   const checkpoint = useCallback(()=>{
     if (!snapshot) return;
@@ -201,7 +242,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       return notify("Paste a request first.");
     }
     if (sample && input !== sample.source) return notify("Use the sample for this preview. Choose live analysis for your own request.");
-    if (project?.source === input && project.demo === demo && pieces.length) return navigate("Review");
+    if (project?.source === input && project.demo === demo && hasReview) return navigate("Review");
     if (project && !window.confirm("Replace the current project and its recorded answers and brief edits?")) return;
     setFailed(false);
     const controller = new AbortController();
@@ -214,6 +255,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
           catch { throw new Error("Could not save your request. Check your account and retry."); }
           finally { setSaving(false); }
         }
+        setElapsed(0);
         setAnalysis(controller);
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(35000)]);
         const response = await fetch("/api/analyse", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({text: input}), signal });
@@ -251,8 +293,12 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
     setFallback("");
     notify("");
   }
-  async function copy(kind: "questions" | "brief" | "checklist" | "all") {
+  const email = ["Subject: Questions about "+project?.title,"Hello,",
+    "Could you clarify the following points so I can finalise the project scope?",
+    questions(open),"Thank you."].join("\n\n");
+  async function copy(kind: "email" | "questions" | "brief" | "checklist" | "all") {
     const exports = {
+      email,
       brief: draft,
       questions: questions(open),
       checklist: list,
@@ -264,7 +310,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
     try {
       await navigator.clipboard.writeText(value);
       setCopied(kind);
-      notify({brief:"Brief copied.", questions:"Open questions copied.", checklist:"Checklist copied.", all:"All sections copied."}[kind]);
+      notify({email:"Email copied.",brief:"Brief copied.", questions:"Open questions copied.", checklist:"Checklist copied.", all:"All sections copied."}[kind]);
     } catch {
       if (kind === "brief" && !preview) {
         editor.current?.focus();
@@ -289,7 +335,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       <rect x="18" y="18" width="11" height="11" rx="2" fill="none" stroke="#253E34" strokeWidth="2" strokeDasharray="3 2"/>
     </svg>briefready.</div>
     <nav className="nav" aria-label="Project workflow">{(["Request","Review","Brief"] as const).map(s =>
-      <button key={s} aria-current={!library && s === screen ? "page" : undefined} disabled={busy || (s === "Review" && !pieces.length) || (!project && s !== "Request")} className={!library && s === screen ? "active" : ""} onClick={() => navigate(s)}>{s}</button>)}</nav>
+      <button key={s} aria-current={!library && s === screen ? "page" : undefined} disabled={busy || (s === "Review" && !hasReview) || (!project && s !== "Request")} className={!library && s === screen ? "active" : ""} onClick={() => navigate(s)}>{s}</button>)}</nav>
     <div className="headerActions">
       <button className="outline themeToggle" aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-pressed={dark} onClick={()=>{
         document.documentElement.classList.toggle("dark",!dark);
@@ -311,7 +357,13 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
     {!library && <>
     {screen === "Request" && <div className="intake">
       <section><h1>Every project<br/>has missing<br/><span className="accent">pieces.</span></h1>
-        <p className="intro">Paste a client request. Get a draft brief with confirmed work, missing details and questions to ask.</p>
+        <p className="intro">Paste a client request or try an example. Review the missing details, then edit and export your brief.</p>
+        <details className="outputSample">
+          <summary>See an example brief</summary>
+          <p><b>Confirmed scope</b> · Clinic website with a contact form</p>
+          <p><b>Open decision</b> · Should appointments be confirmed instantly or by reception?</p>
+          <p><b>Next step</b> · Ask who approves each booking before estimating the work.</p>
+        </details>
         <div className="previewtiles" aria-hidden="true">
           <span className="scopePiece"/>
           <span className="middlePiece"/>
@@ -332,11 +384,19 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
           <option disabled value="">Try an example</option>
           {examples.map(item => <option key={item.title}>{item.title}</option>)}
         </select></div>
+        {!demo && input.trim() && <details className="requestHints">
+          <summary>Check your request</summary>
+          <p>Include the expected deliverables, timing and who supplies the content. Leave unknown details open for review.</p>
+          <p>{/budget|cost|price|[$£€₹]/i.test(input) ? "Budget mentioned" : "Consider adding a budget range"} · {/deadline|by |launch|week|month|date/i.test(input) ? "Timing mentioned" : "Consider adding a target date"}</p>
+        </details>}
         <textarea id="request" ref={request} aria-describedby="privacy count" placeholder="Paste your client’s request here…" maxLength={10000} disabled={busy} value={input} onChange={e => {setInput(e.target.value); setFailed(false); notify("");}}/>
         <div id="count" className="count">{input.length >= 9500 && <strong>{10000-input.length} {input.length === 9999 ? "character" : "characters"} left · </strong>}{input.length.toLocaleString("en-US")} / 10,000</div>
         <div className="disclosure" id="privacy">{demo ? <>Offline preview · <button type="button" className="link" onClick={() => {setSample(null); setFailed(false); if (input === sample.source) setInput(previous); notify("");}}>Use live analysis</button></> : <><strong>Remove sensitive details first.</strong> Live analysis sends your request to Groq (GPT-OSS).</>}</div>
+        {!demo && /[\w.+-]+@[\w.-]+\.\w+|(?:\d[ ()+-]*){9,}|(?:password|api key|secret)\s*[:=]/i.test(input) &&
+          <p role="alert" className="recovery">Possible private information detected. Remove contact details or credentials before saving or analysing.</p>}
+
         {name && !demo && <div className="saveRow">
-          <span>Live requests, reviews and drafts save to {name}.</span>
+          <span>Live requests, reviews and drafts save to {name}. Delete saved projects in My Projects.</span>
           <button type="button" className="link" disabled={busy || !input.trim() || saved===input} onClick={async()=>{
             setSaving(true);
             try { await saveRequest(); notify("Request saved."); }
@@ -344,11 +404,12 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
             finally { setSaving(false); }
           }}>{saved===input && saved ? "Saved" : "Save request"}</button>
         </div>}
-        {busy && <progress className="fullwidth" aria-label={saving ? "Saving request" : "Analysing request"}/>}
+        {analysis && <small aria-hidden="true">Live analysis · {elapsed}s</small>}
+        {busy && <progress className="fullwidth analysisProgress" aria-label={saving ? "Saving request" : "Analysing request"}/>}
         <p role="status" className="feedback" data-positive={busy || notice === "Request saved."}>
-          {saving ? "Saving your request…" : analysis ? "Checking the request for evidence and open questions…" : notice}
+          {saving ? "Saving your request…" : analysis ? elapsed>=10 ? "Still waiting for analysis. You can stop and keep your text." : "Checking the request for evidence and open questions…" : notice}
         </p>
-        {failed && !demo && !busy && <p className="recovery">Your request is still here. Retry or start a draft from the original text.</p>}
+        {failed && !demo && !busy && <p className="recovery">Your request is still here. Try again or start a draft using the original text.</p>}
         <button className="primary fullwidth submit" disabled={busy || (!demo && retryIn > 0)}>
           {analysis ? "Analysing request…" : !demo && retryIn ? `Retry in ${retryIn}s` : failed && !demo ? "Retry analysis" : "Find the missing pieces →"}
         </button>
@@ -364,19 +425,46 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
         }}>Draft manually</button>}
       </form>
     </div>}
-    {screen === "Review" && project && pieces.length > 0 && <Assembly project={project} answers={answers} selected={selected} select={key => {setSelected(key); notify("");}} update={update} copy={() => copy("questions")} brief={() => navigate("Brief")} notice={notice}/>}
+    {screen === "Review" && project && hasReview && <Assembly project={project} answers={answers} selected={selected} changeFindings={(next,dismissed)=>{
+      setUndo(project);
+      setProject({...project,pieces:next,dismissed});
+      if(manual!==null) setStale(true);
+      setCopied("");
+      setFallback("");
+      notify("");
+    }} select={key => {setSelected(key); notify("");}} update={update} copy={() => copy("questions")} brief={() => navigate("Brief")} notice={notice}/>}
     {screen === "Brief" && project && <>
       <div className="briefheading">
         <h1>Project brief</h1>
         {pieces.length ? <div className="briefProgress">
           <progress aria-label="Decisions covered" value={pieces.length-open.length} max={pieces.length}/>
           <span>{pieces.length-open.length} of {pieces.length} decisions covered</span>
+          <b>{readiness(open)}</b>
           <strong>{blockerProgress(open)}</strong>
           {open.length > 0 && <button className="link" onClick={() => { setSelected(open[0].key); navigate("Review"); }}>
             Review {open.length} open decision{open.length === 1 ? "" : "s"} →
           </button>}
-        </div> : <p>Manual draft · Check the original request, add confirmed scope and list your open questions.</p>}
+        </div> : hasReview ? <p>All decisions dismissed. Restore or add work in Review.</p> : <p>Manual draft · Check the original request, add confirmed scope and list your open questions.</p>}
       </div>
+      {!!open.length && <details className="clientEmail">
+        <summary>{open.length} unresolved before export · Preview clarification email</summary>
+        <pre>{email}</pre>
+        <button className="outline" onClick={()=>copy("email")}>{copied==="email" ? "Email copied" : "Copy email"}</button>
+      </details>}
+      {!!pieces.length && <details className="assumptionNotes">
+        <summary>Assumptions to confirm</summary>
+        <label>Unverified notes for the brief
+          <textarea className="answer" value={project.assumptions ?? ""} maxLength={2000}
+            onChange={e=>{
+              setProject({...project,assumptions:e.target.value});
+              if(manual!==null) setStale(true);
+              setCopied("");
+              setFallback("");
+              notify("");
+            }}/>
+        </label>
+        <small>These notes stay separate from confirmed work. {manual!==null && "Rebuild the edited draft to include changes."}</small>
+      </details>}
       <div className="paper document"><div className="flex">
         <label className="mono" htmlFor={preview ? undefined : "brief"}>{project.title.toUpperCase()}</label>
         <div className="briefModes" role="group" aria-label="Brief view">
@@ -393,12 +481,12 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
           <mark className="active">To be confirmed</mark>
         </div>;
         if (/^\s+(?:“|Client wording —)/.test(line)) return <div key={i} className="evidenceLine">{line}</div>;
-        if (["Project overview","Original request","Confirmed scope","Confirmed constraints","Client answers","Open decisions and client questions","Client questions"].includes(line)) return <h2 key={i}>{line}</h2>;
+        if (briefHeadings.includes(line)) return <h2 key={i}>{line}</h2>;
         return <div key={i}>{line.split(/(To be confirmed)/g).map((part,j) => part === "To be confirmed" ? <mark key={j} className="active">{part}</mark> : part)}</div>;
       })}</article>
       {!preview && <textarea id="brief" ref={editor} value={draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}</div>
       <div className="actions flex briefactions"><span role="status">{notice || (stale ? "Review changed. Rebuild from review to update your edited draft." : "")}</span>
-      <div>{pieces.length > 0 && <button className="outline" onClick={regenerate}>Rebuild from review</button>}<button className="primary" onClick={() => copy("brief")}>{copied === "brief" ? "Brief copied" : "Copy brief ↗"}</button></div></div>
+      <div>{hasReview && <button className="outline" onClick={regenerate}>Rebuild from review</button>}<button className="primary" onClick={() => copy("brief")}>{copied === "brief" ? "Brief copied" : "Copy brief ↗"}</button></div></div>
       {pieces.length > 0 && <section className="paper reviewtools checklist">
         <div className="flex checklistHeading">
           <h2>Reviewed deliverables</h2>
@@ -415,7 +503,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
           <div aria-live="polite">
             {selectedDeliverables.length ? <ul>
               {selectedDeliverables.map(p => <li key={p.key}>{candidate(p)}</li>)}
-            </ul> : <p>Select a deliverable to see it here.</p>}
+            </ul> : <p>{eligible.length ? "Select a confirmed deliverable to add it here." : "Review the scope to confirm your first deliverable."}</p>}
           </div>
         </div></div>}
         <div className="exportActions">
@@ -436,7 +524,11 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       }}>Undo review edit</button>}
       {screen === "Brief" && <>
         <button className="outline" onClick={() => window.print()}>Print / Save PDF</button>
-        <button className="outline" onClick={() => downloadWord(draft)}>Download for Word (.rtf)</button>
+        <button className="outline" onClick={async()=>{
+          try { await downloadDocx(draft); }
+          catch { notify("Word export failed. Try the RTF download."); }
+        }}>Download for Word (.docx)</button>
+        <button className="outline" onClick={() => downloadWord(draft)}>Download RTF</button>
       </>}
     </div>}
     </>}
@@ -449,11 +541,16 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       <LibraryFilters label="Search projects" value={search} onSearch={setSearch}>
         <label>Show<select value={filter} onChange={e=>setFilter(e.target.value)}><option>Active</option><option>Archived</option><option>History</option></select></label>
       </LibraryFilters>
+      <label className="projectSort">Sort by<select value={sort} onChange={event=>setSort(event.target.value)}>
+        <option>Last updated</option><option>Name</option><option>Readiness</option>
+      </select></label>
       <p aria-live="polite">{saveNotice}</p>
       {!visible.length && <div className="libraryEmpty">
         <b>{search ? "No matching projects" : filter==="Archived" ? "No archived projects" : "No saved projects yet"}</b>
         {search ? <button className="link" onClick={()=>setSearch("")}>Clear search</button> :
-          filter==="Active" && <p>Analyse a request or save an example to see it here.</p>}
+          filter==="Archived" ? <p>Projects you archive appear here. Restore them whenever you need them.</p> :
+          <><p>Analyse a request or save an example to see it here.</p>
+            <button className="outline" onClick={() => navigate("Request")}>Go to request →</button></>}
       </div>}
       {visible.map(version => <article className="paper projectSheet" key={version.revision}>
         <div className="libraryRow">
@@ -461,6 +558,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
           <span className="projectStatus" data-ready={version.status==="Ready for review"}>{version.status==="1 open decisions" ? "1 open decision" : version.status}</span>
         </div>
         <small>{version.project.demo ? "Example" : "Client request"} · <SavedTime created={version.created}/></small>
+        <VersionProgress version={version} versions={filter==="History" ? [version] : versions}/>
         <p>{version.project.source}</p>
         <div className="libraryActions">
         <button className="primary" onClick={() => {
@@ -601,6 +699,27 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       <span className="mono" aria-live="polite">{project ? "DRAFT · " + open.length + " OPEN DECISION" + (open.length === 1 ? "" : "S") : "DRAFT"}</span>
     </footer>
   </div>;
+}
+
+function VersionProgress({version,versions}:{version:Snapshot;versions:Snapshot[]}) {
+  const {total,covered,blockers}=projectProgress(version.project);
+  const history=versions.filter(item=>item.id===version.id && item.created<=version.created);
+  return <>
+    {!!total && <div className="versionProgress">
+      <progress value={covered} max={total} aria-label="Decisions covered"/>
+      {covered}/{total} covered · {blockers} estimation blocker{blockers===1 ? "" : "s"}
+    </div>}
+    {history.length>1 && <details><summary>Revision timeline ({history.length})</summary>
+      <ol>{history.map((item,index)=>{
+        const previous=history[index+1];
+        const change = !previous ? "First save" :
+          previous.archived!==item.archived ? (item.archived ? "Archived" : "Restored") :
+          previous.project.title!==item.project.title ? "Renamed" :
+          previous.draft!==item.draft ? "Brief updated" : "Version saved";
+        return <li key={item.revision}><SavedTime created={item.created}/> · {change} · {item.status}</li>;
+      })}</ol>
+    </details>}
+  </>;
 }
 
 function ScopeChanges({before,after,draft}:{before:Snapshot;after:Project;draft:string}) {

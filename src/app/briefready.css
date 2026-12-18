@@ -982,3 +982,81 @@ body {
   .briefready .accountButton { padding-inline:9px; font-size:13px }
   .briefready header { column-gap:6px }
 }
+
+.estimate, .reviewNext { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.estimate { margin-top:14px }
+.estimate strong { background:#ffedbd; color:#654208; font-size:13px; border-radius:6px; padding:4px 9px }
+.reviewheading p { margin:6px 0 0 }
+.reviewNext { max-width:100%; overflow-wrap:anywhere }
+.reviewNext button { min-height:44px; max-width:100%; white-space:normal }
+.revisionPair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr)); gap:10px; margin:14px 0 }
+.revisionPair > div { padding:12px; border-left:3px solid #ce9541; background:#cd923116; overflow-wrap:anywhere }
+.revisionPair > div + div { border-color:#669573; background:#66957320 }
+.revisionPair p { margin:6px 0 0; white-space:pre-wrap }
+.revisionPair button { grid-column:1/-1; justify-self:start }
+.briefready .intake .analysisProgress { height:8px; display:block; margin:18px 0 8px }
+.briefready .intake .recovery { padding:12px; border-left:3px solid #cf8739; background:#da9a3414 }
+.libraryEmpty .outline { margin-top:14px }
+@media screen {
+  .dark .estimate strong { background:#503c1c; color:#ffe09b }
+  .briefready .piece small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+}
+@media screen and (max-width:760px) {
+  .reviewheading { gap:12px; padding-bottom:14px }
+  .reviewNext { width:100% }
+  .reviewNext button { flex:1 1 180px; padding:10px }
+  .briefready .filters { flex-wrap:nowrap; overflow-x:auto; padding:6px; margin-top:12px; scrollbar-width:thin }
+  .filters button { white-space:nowrap; flex:none; min-height:44px }
+  .briefready .layout { margin-top:14px; gap:14px }
+  .briefready .board .piece { min-height:68px; padding:12px; gap:4px }
+  .briefready .board .piece small { -webkit-line-clamp:1 }
+  #inspector { scroll-margin-top:10px }
+}
+@media print {
+  @page { margin:18mm }
+  .briefready .draftPreview { font:11pt/1.5 Georgia,serif; padding:0; color:#1d3129; widows:3; orphans:3 }
+  .briefready .draftPreview div:first-child { font-size:22pt; padding-bottom:10pt; border-bottom:2pt solid #254c3c }
+  .briefready .draftPreview h2 { font-size:14pt; margin-top:16pt }
+  .briefready .draftPreview h3 { font-size:11pt }
+  .briefready .draftPreview .evidenceLine { font-style:italic; color:#40584b }
+  .listPreview li { break-inside:avoid }
+}
+
+.reviewControls { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0 }
+.reviewControls details { flex:1 1 210px; min-width:0; border:1px solid #82918280; border-radius:10px; padding:10px 14px }
+.reviewControls details[open] { flex-basis:100% }
+.reviewControls summary, .clientEmail summary, .outputSample summary, .requestHints summary, .projectSheet summary {
+  cursor:pointer; font-size:14px; font-weight:650; padding:5px 0
+}
+.reviewControls form { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:12px 0 }
+.reviewControls label { flex:1 1 220px; min-width:0 }
+.reviewControls input { display:block; box-sizing:border-box; width:100%; padding:10px; border-radius:7px; border:1px solid #829182; font:inherit }
+.reviewControls .outline { display:grid; text-align:left; width:100%; margin:6px 0; white-space:normal; overflow-wrap:anywhere }
+.blockerPanel span { font-weight:400; font-size:14px }
+.blockerPanel, .whyFinding, .clientEmail { background:#dfa92d14 }
+.whyFinding, .clientEmail { border-left:3px solid #cf9735; padding:12px 16px; margin:16px 0; font-size:14px }
+.whyFinding p, .outputSample p, .requestHints p { margin:5px 0; font-size:14px }
+.briefready .piece:has(.mono):has(strong) { overflow-wrap:anywhere }
+.briefready .fork legend { font-weight:750; font-size:17px }
+.outputSample { margin-top:16px; text-align:left }
+.outputSample summary { text-decoration:underline; text-underline-offset:4px }
+.requestHints { margin:10px 0 }
+.clientEmail { margin:0 0 32px }
+.clientEmail pre { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere }
+.versionProgress, .projectSort { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:12px 0; font-size:14px }
+.versionProgress progress { max-width:100%; accent-color:#357050 }
+.library label.projectSort { display:flex; align-items:center; gap:10px; margin-bottom:12px }
+.library label.projectSort select { width:auto; margin:0 }
+.projectSheet ol { max-height:180px; overflow:auto; padding-left:20px }
+@media screen {
+  .briefready .document .draftPreview { max-width:72ch; margin:auto; padding:clamp(10px,3vw,34px) }
+  .document .draftPreview div:first-child { border-bottom:2px solid #82918266; padding-bottom:14px }
+  .briefready .document .draftPreview h2 { margin-top:24px; padding-top:12px; border-top:1px solid #82918255 }
+}
+@media print { .clientEmail { display:none } }
+.assumptionNotes { margin:0 0 30px }
+.assumptionNotes summary { cursor:pointer; font-weight:600; padding:8px 0 }
+.assumptionNotes textarea { display:block; width:100%; margin-top:8px; padding:10px; min-height:84px }
+@media print { .assumptionNotes { display:none } }
+.briefready .board .piece.forkCard { border-left:5px solid #ce8a26 }
+.briefready .board .piece.conflicted { border:2px solid #c45437 }

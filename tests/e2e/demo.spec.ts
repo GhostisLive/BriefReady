@@ -64,6 +64,11 @@ for (const width of [320, 375, 430, 768, 1024, 1440]) {
     await page.getByText("Accept reviewed reply").press("Enter");
     await expect(page.getByText("Reviewed client reply")).toBeVisible();
     await capture("04-answer");
+    await page.getByText("Add revised reply").click();
+    await page.getByLabel("Client answer").fill("Reserve the selected slot immediately and send a confirmation.");
+    await expect(page.getByRole("group",{name:"Compare replies"})).toContainText("Reception will call");
+    await capture("04-revision");
+    await page.getByText("Cancel revision").click();
     await page.getByText("Open project brief").press("Enter");
     await expect(page.locator("#brief")).toHaveValue(/Reception will call/);
     await expect(page.locator("#brief")).not.toHaveValue(/live availability/);
@@ -93,7 +98,34 @@ for (const width of [320, 375, 430, 768, 1024, 1440]) {
       await expect(page.locator("#brief")).toHaveValue(/Reception will call/);
       const download = page.waitForEvent("download");
       await page.getByText("Download for Word", {exact:false}).click();
-      expect((await download).suggestedFilename()).toBe("BriefReady.rtf");
+      expect((await download).suggestedFilename()).toBe("BriefReady.docx");
     }
   });
 }
+
+test("reviewer additions stay open until confirmed and can be dismissed and restored", async ({page}) => {
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Freight tracking");
+  await page.getByText("Find the missing pieces").click();
+  await page.getByText("Add requirement",{exact:true}).click();
+  await page.getByLabel("Work to confirm").fill("Driver reports");
+  await page.getByText("Add for client review").click();
+  await expect(page.locator("#inspector")).toContainText("Driver reports");
+  await page.getByText("Dismiss this finding").click();
+  await page.getByText("Open project brief").click();
+  await expect(page.locator("#brief")).not.toHaveValue(/Driver reports/);
+  await page.getByRole("button",{name:"Review",exact:true}).click();
+  await page.getByText("Dismissed (1)").click();
+  await page.getByText("Restore Driver reports").click();
+  await page.getByText("Open project brief").click();
+  await page.getByText(/Preview clarification email/).click();
+  await expect(page.locator(".clientEmail pre")).toContainText("Driver reports");
+  await expect(page.locator(".checklist")).not.toContainText("Driver reports");
+  await page.getByText("Assumptions to confirm",{exact:true}).first().click();
+  await page.getByLabel("Unverified notes").fill("Dispatch can provide GPS data.");
+  await expect(page.locator("#brief")).toHaveValue(/Assumptions to confirm\s+Dispatch/);
+  const download = page.waitForEvent("download");
+  await page.getByText("Download for Word",{exact:false}).click();
+  await (await download).saveAs(test.info().outputPath("sample.docx"));
+});
