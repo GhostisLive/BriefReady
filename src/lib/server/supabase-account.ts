@@ -53,7 +53,13 @@ export async function cloudAccount(cmd?:AccountCommand | {action:"recoverLink";c
   const {data:{user},error}=login
     ? await auth.signInWithPassword({email:cmd.name,password:cmd.password})
     : await auth.getUser();
-  if(error || !user) return cmd ? fail("Check your email, confirmation and password.",401) : json({name:null,items:[]});
+  if (login && (error || !user)) {
+    if (error?.code==="email_not_confirmed") return fail("Confirm your email using the link in your inbox, then sign in.",403);
+    if (error?.status===429) return fail("Too many sign-in attempts. Wait a few minutes and try again.",429);
+    if (error?.code==="invalid_credentials") return fail("Incorrect email or password. Check the email address or use Forgot password to reset your password.",401);
+    return fail("We couldn’t sign you in. Please try again shortly.",503);
+  }
+  if(error || !user) return cmd ? fail("Your session expired. Sign in again.",401) : json({name:null,items:[]});
 
   const profiles=db.from("briefready_profiles");
   const profile=await profiles.select("username").eq("owner",user.id).maybeSingle();

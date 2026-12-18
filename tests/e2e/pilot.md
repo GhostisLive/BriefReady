@@ -28,3 +28,24 @@ Run `node tests/e2e/score-pilot.mjs ../pilot-local.md` from the repository root 
 | P5 | Manual A → App B | | | | | |
 
 Report unaided successes out of five and incomplete runs separately. For paired completions only, report sample size, both medians and percentage reduction calculated as 100 × (manual median − app median) / manual median. Targets are at least four unaided successes and at least 30% lower median time.
+
+## First-use and phone observations
+
+Start in a fresh browser session. Before giving any help, record the participant’s first action, where they pause, and which control they expect to use next. Keep the timed task above consistent across participants. After timing, ask the participant to revise one word in the accepted answer, explain what would change, then cancel the edit.
+
+On a physical phone, record the model, browser and orientation. Check whether the keyboard covers the reply field or actions, whether tap targets are easy to distinguish, and whether the exported file opens. Use synthetic client details.
+
+Ask after each session
+
+- What did you expect to happen when you submitted the request?
+- How did you decide which question to answer first?
+- What changed when you accepted the reply? What still needs confirmation?
+- Which step would you change, and why?
+
+| Participant | Device and browser | Observed difficulty | Participant’s own words | Change made | Retest result |
+| --- | --- | --- | --- | --- | --- |
+| Notes for P1 | | | | | |
+| Notes for P2 | | | | | |
+| Notes for P3 | | | | | |
+| Notes for P4 | | | | | |
+| Notes for P5 | | | | | |

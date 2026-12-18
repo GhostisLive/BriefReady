@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { z } from "zod";
 
 type Profile = {name:string|null;email?:string;verified?:boolean};
 
@@ -9,7 +10,7 @@ export async function accountAction(data:object) {
   return result;
 }
 
-function PasswordField({mode,cloud=false}:{cloud?:boolean;mode:"login"|"register"|"reset"}) {
+function PasswordField({mode,cloud=false,error}:{cloud?:boolean;mode:"login"|"register"|"reset";error?:string}) {
   const [revealed,setRevealed] = useState(false);
   const minimum = mode==="reset" || (cloud && mode==="register") ? 8 : 4;
   return <div className="secretField">
@@ -17,7 +18,8 @@ function PasswordField({mode,cloud=false}:{cloud?:boolean;mode:"login"|"register
     <div>
       <input id="accountPassword" name="password" type={revealed ? "text" : "password"} required
         minLength={minimum} maxLength={128} autoComplete={mode==="login" ? "current-password" : "new-password"}
-        aria-describedby={mode==="login" ? undefined : "passwordHint"}/>
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "passwordError" : mode==="login" ? undefined : "passwordHint"}/>
       <button type="button" aria-label={revealed ? "Hide characters" : "Show characters"} aria-controls="accountPassword"
         onClick={()=>setRevealed(!revealed)}>
         <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" aria-hidden="true">
@@ -26,6 +28,7 @@ function PasswordField({mode,cloud=false}:{cloud?:boolean;mode:"login"|"register
         </svg>
       </button>
     </div>
+    {error && <small id="passwordError" role="alert">{error}</small>}
     {mode!=="login" && <small id="passwordHint">At least {minimum} characters</small>}
   </div>;
 }
@@ -41,12 +44,15 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
   const [panel,setPanel] = useState(name ? "Account settings" : "");
   const [account,setAccount] = useState<Profile>({name:null});
   const [message,setMessage] = useState("");
+  const [errors,setErrors] = useState<{email?:string;password?:string}>({});
+  const emailLogin = cloud && !register && !name && !panel;
   const [waiting,setWaiting] = useState(false);
   const [codeSent,setCodeSent] = useState(false);
   const [resetEmail,setResetEmail] = useState("");
   const [resetDone,setResetDone] = useState(false);
   const recovering = !name && !!panel;
   function switchForm(next:"login"|"register"|"reset") {
+    setErrors({});
     setPanel(next==="reset" ? "Forgot password?" : "");
     setRegister(next==="register");
     setMessage("");
@@ -152,10 +158,31 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
           {resetEmail && <button className="link" disabled={waiting} onClick={()=>switchForm("reset")}>{cloud ? "Resend reset email" : "Request another code"}</button>}
           <button className="link" disabled={waiting} onClick={()=>switchForm("login")}>Back to sign in</button>
         </div> : panel!=="Account settings" && <p><button className="link" disabled={waiting} onClick={()=>{setMessage("");setPanel("Account settings");}}>Back</button></p>}
-      </section> : <form key={authSession+"-"+register} onSubmit={event=>{
+      </section> : <form key={authSession+"-"+register} noValidate={emailLogin} onInput={event=>{
+        if (!emailLogin || !(event.target instanceof HTMLInputElement)) return;
+        const field = event.target.name;
+        setErrors(current=>({...current,[field]:undefined}));
+        setMessage("");
+      }} onSubmit={event=>{
         event.preventDefault();
         const form=event.currentTarget;
         const fields=new FormData(form);
+        if (emailLogin) {
+          const email = String(fields.get("email") ?? "").trim();
+          const password = String(fields.get("password") ?? "");
+          const issues:typeof errors = {};
+          if (!email) issues.email="Enter your email address.";
+          else if (!z.email().safeParse(email).success) issues.email="Enter a valid email address, such as name@example.com.";
+          if (!password) issues.password="Enter your password.";
+          else if (password.length<4) issues.password="Your password is too short. Enter at least 4 characters.";
+          setErrors(issues);
+          if (issues.email || issues.password) {
+            setMessage("");
+            form.querySelector<HTMLInputElement>(issues.email ? '[name="email"]' : '[name="password"]')?.focus();
+            return;
+          }
+          fields.set("email",email);
+        }
         void run(async()=>{
           const result=await accountAction({action:register?"register":"login",email:register ? fields.get("email") : undefined,name:fields.get(cloud && !register?"email":"username"),password:fields.get("password")});
           form.reset();
@@ -170,10 +197,13 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
       }}>
         {resetDone ? <p role="status">Password changed. Sign in with your new password.</p> :
           <p>{register ? "Save your briefs and keep track of every revision." : "Pick up where you left off in My Projects."}</p>}
-        {(cloud || register) && <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
+        {(cloud || register) && <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}
+          aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? "emailError" : undefined}/></label>}
+        {errors.email && <small id="emailError" role="alert">{errors.email}</small>}
         {(!cloud || register) && <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required pattern="[A-Za-z0-9_\-]{3,32}" aria-describedby={register ? "usernameHint" : undefined} title="3–32 letters, numbers, underscores or hyphens"/></label>}
         {register && <small id="usernameHint">3–32 letters, numbers, underscores or hyphens</small>}
-        <PasswordField cloud={cloud} mode={register ? "register" : "login"}/>
+        <PasswordField cloud={cloud} mode={register ? "register" : "login"} error={errors.password}/>
+        {emailLogin && message && <p role="alert">{message}</p>}
         {!register && <button type="button" className="link forgotLink" disabled={waiting} onClick={()=>switchForm("reset")}>Forgot password?</button>}
         <button className="primary" disabled={waiting}>{waiting ? "Please wait…" : register?"Create account":"Sign in"}</button>
         <div className="authSwitch">
@@ -181,7 +211,7 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
           <button type="button" className="link" disabled={waiting} onClick={()=>switchForm(register ? "login" : "register")}>{register?"Back to sign in":"Create account"}</button>
         </div>
       </form>}
-      {message && <p role="alert">{message}</p>}
+      {!emailLogin && message && <p role="alert">{message}</p>}
   </>;
   return <>
     {name ? <>

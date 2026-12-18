@@ -731,6 +731,10 @@ body {
 .authSwitch { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0 8px; border-top:1px solid #82918255; margin-top:20px; padding-top:10px; font-size:14px }
 .authPanel .authSwitch button + button { margin-left:0 }
 .authPanel [role=alert], .authPanel [role=status] { padding:10px 12px; background:#bb431e14; border-radius:8px }
+.briefready .authPanel form [role=alert] { color:#912f1c; font-size:14px; line-height:1.45; margin:6px 0 0 }
+.briefready .authPanel input[aria-invalid=true] { border-color:#b54125 }
+.dark .briefready .authPanel form [role=alert] { color:#ffd7c8 }
+.dark .briefready .authPanel form input[aria-invalid=true] { border-color:#ff997b }
 .authPanel [role=status] { background:#60975c22 }
 .dark .briefready .authPanel form > p { color:#d2e4d7 }
 .dark .authPanel .authIcon { stroke:#f6d66c; fill:none }
@@ -1060,3 +1064,39 @@ body {
 @media print { .assumptionNotes { display:none } }
 .briefready .board .piece.forkCard { border-left:5px solid #ce8a26 }
 .briefready .board .piece.conflicted { border:2px solid #c45437 }
+
+/* Request guidance and review actions */
+.intake section .tryClinic { width:auto; margin:14px 0 0 }
+.analysisClock { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-top:18px; font-size:14px; font-variant-numeric:tabular-nums }
+.briefready .intake .analysisClock + progress { margin-top:6px }
+.whyFinding summary { cursor:pointer; font-weight:650 }
+.reviewNext { padding:10px; border:1px solid #82918266; background:#69966a12; border-radius:14px }
+.reviewNext .primary { box-shadow:0 3px 0 #10271b55 }
+.revisionPair p { white-space:pre-wrap; overflow-wrap:anywhere }
+.revisionPair del, .revisionPair ins { padding:1px 0; text-decoration-thickness:1.5px }
+.revisionPair del { background:#ffdfd7; color:#752514 }
+.revisionPair ins { background:#d1efd6; color:#18462a; text-underline-offset:3px }
+.dark .revisionPair del { background:#66382f; color:#ffe2da }
+.dark .revisionPair ins { background:#29593c; color:#dcffe4 }
+.scopeNotice, .conflictNotice { display:block; padding:12px; margin:12px 0; border-left:4px solid #c15630; background:#c1563014; font-weight:650 }
+.briefready .side .primary { overflow-wrap:anywhere }
+.briefready main:focus { outline:none }
+@media screen and (max-width:760px), (pointer:coarse) {
+  .briefready :is(input,select,textarea,#request,.answer) { font-size:16px }
+  .briefready :is(summary,button,.forkOption label) { min-height:44px; box-sizing:border-box; touch-action:manipulation }
+  .briefready summary { padding-block:11px }
+  .side .queue { gap:8px; padding-bottom:max(8px,env(safe-area-inset-bottom)); flex-wrap:wrap }
+  .side .queue button { flex:1 1 86px; white-space:normal; line-height:1.3 }
+  .side :is(input,textarea,button,summary) { scroll-margin-block:18px 138px }
+  .side:has(textarea:focus) .queue { position:static }
+  .reviewNext { box-sizing:border-box; width:100% }
+  .reviewNext button { min-width:0; overflow-wrap:anywhere }
+  .briefready .filters { scroll-padding-inline:10px }
+  .briefready .filters button { flex-shrink:0 }
+}
+@media print {
+  .briefready .draftPreview :is(h2,h3) { break-after:avoid; color:#254c3c }
+  .briefready .draftPreview .briefDecision { break-inside:avoid }
+  .briefready .draftPreview mark { color:#49350e; background:none; border:1px solid currentColor }
+  .briefready .checklist li { padding-block:4pt }
+}

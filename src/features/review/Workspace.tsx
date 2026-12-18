@@ -24,40 +24,24 @@ function titledVersion(version:Snapshot, title:string) {
 const briefHeadings = ["Exclusions","Client responsibilities","Dependencies","Assumptions to confirm","Project overview","Original request","Confirmed scope","Confirmed constraints","Client answers","Open decisions and client questions","Client questions"];
 
 async function downloadDocx(text:string) {
-  const {Document,Paragraph,HeadingLevel,Packer} = await import("docx");
+  const {Document,Paragraph,HeadingLevel,Packer,Footer,PageNumber,TextRun,AlignmentType} = await import("docx");
   const children = text.split("\n").map((line,index)=>{
     const section = briefHeadings.includes(line);
     const heading = index===0 ? HeadingLevel.TITLE : section ? HeadingLevel.HEADING_1 :
       priorities.some(label=>label===line) ? HeadingLevel.HEADING_2 : undefined;
-    return new Paragraph({text:line, heading, keepNext:!!heading,
+    return new Paragraph({children:[new TextRun({text:line, font:heading ? "Calibri" : "Georgia", color:heading ? "254C3C" : "23372E", size:index===0 ? 36 : heading ? 26 : 22, bold:!!heading})], heading, keepNext:!!heading, widowControl:true,
       spacing:{before:section ? 180 : 0, after:80, line:300}});
   });
-  const blob = await Packer.toBlob(new Document({sections:[{children}]}));
+  const footer = new Footer({children:[new Paragraph({
+    alignment:AlignmentType.RIGHT,
+    children:[new TextRun({children:["BriefReady   /   ", PageNumber.CURRENT],size:18,color:"53675D"})]
+  })]});
+  const blob = await Packer.toBlob(new Document({sections:[{children,footers:{default:footer}}]}));
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "BriefReady.docx";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-}
-
-function downloadWord(text: string) {
-  const content = text.replace(/[\\{}]|[^ -~]/g, character => {
-    if (character === "\n") return "\\par\n";
-    if ("\\{}".includes(character)) return "\\" + character;
-    const signed = (character.charCodeAt(0) << 16) >> 16;
-    return "\\u" + signed + "?";
-  });
-  const styled = content.split("\\par\n").map((line,index) => {
-    if (index === 0) return "{\\f1\\b\\cf1\\fs36 " + line + "}";
-    if (briefHeadings.includes(line) || priorities.some(label => label === line))
-      return "{\\f1\\b\\cf1\\fs26 " + line + "}";
-    return line;
-  }).join("\\par\n");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob(["{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0 Georgia;}{\\f1 Arial;}}{\\colortbl;\\red37\\green62\\blue52;}\\margl1260\\margr1260\\f0\\fs23\\sa100\\sl320\\slmult1 ", styled, "}"], {type:"application/rtf"}));
-  link.download = "BriefReady.rtf";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
 export default function Workspace({ cloud, initialDemo }: { cloud:boolean; initialDemo: boolean }) {
@@ -274,6 +258,10 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
     notify("");
     setFallback("");
     setScreen(next);
+    requestAnimationFrame(()=>{
+      document.querySelector<HTMLElement>("main")?.focus({preventScroll:true});
+      window.scrollTo({top:0,behavior:"instant"});
+    });
     setPreview(false);
     setCopied("");
   }
@@ -400,17 +388,27 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
         disabled={busy} onClick={()=>setLibrary(true)}>My Projects</button> : null}
       <Account cloud={cloud} key={name} name={name} setName={next=>{if(next) forgetGuest(); setName(next);}} busy={busy}/>
     </div></header>
-    <main key={library ? "projects" : screen} className={library ? "body libraryPage" : "body"}>
+    <main tabIndex={-1} aria-label={library ? "Projects workspace" : screen} key={library ? "projects" : screen} className={library ? "body libraryPage" : "body"}>
     {!library && <>
     {screen === "Request" && <div className="intake">
       <section><h1>Every project<br/>has missing<br/><span className="accent">pieces.</span></h1>
-        <p className="intro">Paste a client request or try an example. Review the missing details, then edit and export your brief.</p>
+        <p className="intro">Paste your client’s message. Review what’s unclear, then edit and export the brief.</p>
         <details className="outputSample">
           <summary>See an example brief</summary>
           <p><b>Confirmed scope</b> · Clinic website with a contact form</p>
           <p><b>Open decision</b> · Should appointments be confirmed instantly or by reception?</p>
           <p><b>Next step</b> · Ask who approves each booking before estimating the work.</p>
         </details>
+        {!input && !busy && <button className="outline tryClinic" onClick={()=>{
+          const clinic = examples.find(item=>item.title==="Clinic website");
+          if (!clinic) return;
+          setSample(clinic);
+          setPrevious("");
+          setInput(clinic.source);
+          setFailed(false);
+          notify("");
+          requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(".intake .submit")?.focus());
+        }}>Try the clinic example offline →</button>}
         <div className="previewtiles" aria-hidden="true">
           <span className="scopePiece"/>
           <span className="middlePiece"/>
@@ -431,14 +429,14 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
           <option disabled value="">Try an example</option>
           {examples.map(item => <option key={item.title}>{item.title}</option>)}
         </select></div>
-        {!demo && input.trim() && <details className="requestHints">
+        {!demo && <details className="requestHints">
           <summary>Check your request</summary>
           <p>Include the expected deliverables, timing and who supplies the content. Leave unknown details open for review.</p>
-          <p>{/budget|cost|price|[$£€₹]/i.test(input) ? "Budget mentioned" : "Consider adding a budget range"} · {/deadline|by |launch|week|month|date/i.test(input) ? "Timing mentioned" : "Consider adding a target date"}</p>
+          {input.trim() && <p>{/budget|cost|price|[$£€₹]/i.test(input) ? "Budget mentioned" : "Consider adding a budget range"} · {/deadline|by |launch|week|month|date/i.test(input) ? "Timing mentioned" : "Consider adding a target date"}</p>}
         </details>}
         <textarea id="request" ref={request} aria-describedby="privacy count" placeholder="Paste your client’s request here…" maxLength={10000} disabled={busy} value={input} onChange={e => {setInput(e.target.value); setFailed(false); notify("");}}/>
         <div id="count" className="count">{input.length >= 9500 && <strong>{10000-input.length} {input.length === 9999 ? "character" : "characters"} left · </strong>}{input.length.toLocaleString("en-US")} / 10,000</div>
-        <div className="disclosure" id="privacy">{demo ? <>Offline preview · <button type="button" className="link" onClick={() => {setSample(null); setFailed(false); if (input === sample.source) setInput(previous); notify("");}}>Use live analysis</button></> : <><strong>Remove sensitive details first.</strong> Live analysis sends your request to Groq (GPT-OSS).</>}</div>
+        <div className="disclosure" id="privacy">{demo ? <>Offline preview · Uses prepared findings. <button type="button" className="link" onClick={() => {setSample(null); setFailed(false); if (input === sample.source) setInput(previous); notify("");}}>Use live analysis</button></> : <><strong>Remove sensitive details first.</strong> Live analysis sends your request to Groq (GPT-OSS).</>}</div>
         {!demo && /[\w.+-]+@[\w.-]+\.\w+|(?:\d[ ()+-]*){9,}|(?:password|api key|secret)\s*[:=]/i.test(input) &&
           <p role="alert" className="recovery">Possible private information detected. Remove contact details or credentials before saving or analysing.</p>}
 
@@ -451,10 +449,10 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
             finally { setSaving(false); }
           }}>{saved===input && saved ? "Saved" : "Save request"}</button>
         </div>}
-        {analysis && <small aria-hidden="true">Live analysis · {elapsed}s</small>}
+        {analysis && <div className="analysisClock" aria-hidden="true"><b>Live analysis</b><span>{elapsed}s elapsed · 35s limit</span></div>}
         {busy && <progress className="fullwidth analysisProgress" aria-label={saving ? "Saving request" : "Analysing request"}/>}
         <p role="status" className="feedback" data-positive={busy || notice === "Request saved."}>
-          {saving ? "Saving your request…" : analysis ? elapsed>=10 ? "Still waiting for analysis. You can stop and keep your text." : "Checking the request for evidence and open questions…" : notice}
+          {saving ? "Saving your request…" : analysis ? elapsed>=25 ? "Still waiting. If analysis times out, you can retry or create a manual draft." : elapsed>=10 ? "Waiting for Groq. Stopping keeps your request here." : "Checking the request for evidence and open questions…" : notice}
         </p>
         {failed && !demo && !busy && <p className="recovery">Your request is still here. Try again or start a draft using the original text.</p>}
         <button className="primary fullwidth submit" disabled={busy || (!demo && retryIn > 0)}>
@@ -567,7 +565,7 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
       </section>}
     </>}
     {fallback && <textarea className="answer" aria-label="Copy manually" readOnly value={fallback} onFocus={e => e.target.select()}/>}
-    {(screen==="Brief" || (screen==="Review" && undo)) && <div className="projectTools">
+    {(screen==="Brief" || (screen==="Review" && undo)) && <div className="projectTools" role="group" aria-label="Document actions">
       {undo && <button className="outline" onClick={()=>{
         setProject(undo);
         setUndo(null);
@@ -580,9 +578,8 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
         <button className="outline" onClick={() => window.print()}>Print / Save PDF</button>
         <button className="outline" onClick={async()=>{
           try { await downloadDocx(draft); }
-          catch { notify("Word export failed. Try the RTF download."); }
+          catch { notify("Word export failed. Try again or copy the brief."); }
         }}>Download for Word (.docx)</button>
-        <button className="outline" onClick={() => downloadWord(draft)}>Download RTF</button>
       </>}
     </div>}
     </>}
@@ -786,6 +783,9 @@ function ScopeChanges({before,after,draft}:{before:Snapshot;after:Project;draft:
     /\b(add|include|also|integrate|build|implement|support|enable|extra|additional|must)\b/i.test(line) &&
     !line.includes("?") && !line.includes("To be confirmed"));
   return <div className="scopeChanges"><b>Scope check against {before.project.title}</b>
+    {!!(added.length || removed.length || proposals.length) && <p className="scopeNotice">
+      Review the estimate · {added.length} added · {removed.length} removed · {proposals.length} lines to check
+    </p>}
     {added.map(item=><p key={item}>New deliverable to estimate · {item}</p>)}
     {removed.map(item=><p key={item}>No longer eligible · {item}</p>)}
     {proposals.map((line,index)=><p key={index}>Possible extra work · {line}</p>)}

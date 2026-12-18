@@ -39,12 +39,13 @@ for (const width of [320, 375, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const capture = async (name: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      if (width === 1440 && process.env.CAPTURE_DEMO === "1") {
-        await page.screenshot({ path: `tests/e2e/demo/${name}.png`, fullPage: true, animations: "disabled" });
+      if ((width === 1440 || width === 375) && process.env.CAPTURE_DEMO === "1") {
+        await page.screenshot({ path: `tests/e2e/demo/${name}${width===375 ? "-mobile" : ""}.png`, fullPage: true, animations: "disabled" });
       }
     };
     await page.route("**/api/analyse", route => route.fulfill({ json: clinic }));
     await page.goto("/");
+    await capture("00-welcome");
     await page.getByLabel("01 / CLIENT REQUEST").fill(source);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: /Find the missing/ })).toBeFocused();
@@ -65,6 +66,9 @@ for (const width of [320, 375, 430, 768, 1024, 1440]) {
     await expect(page.getByText("Reviewed client reply")).toBeVisible();
     await capture("04-answer");
     await page.getByText("Add revised reply").click();
+    await page.getByLabel("Client answer").fill("Collect preferred times. Reception will email to confirm.");
+    await expect(page.locator(".revisionPair del")).toHaveText("call");
+    await expect(page.locator(".revisionPair ins")).toHaveText("email");
     await page.getByLabel("Client answer").fill("Reserve the selected slot immediately and send a confirmation.");
     await expect(page.getByRole("group",{name:"Compare replies"})).toContainText("Reception will call");
     await capture("04-revision");
@@ -128,4 +132,30 @@ test("reviewer additions stay open until confirmed and can be dismissed and rest
   const download = page.waitForEvent("download");
   await page.getByText("Download for Word",{exact:false}).click();
   await (await download).saveAs(test.info().outputPath("sample.docx"));
+});
+
+test.describe("first visit on a phone",()=>{
+  test.use({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});
+  test("offline starter leads to a decision and export without live analysis",async ({page})=>{
+    let requests=0;
+    await page.route("**/api/analyse",route=>{requests++;return route.abort()});
+    await page.goto("/");
+    await page.getByText("Try the clinic example offline").tap();
+    await expect(page.getByLabel("Offline example")).toHaveValue("Clinic website");
+    await page.getByText("Find the missing pieces").tap();
+    await page.getByRole("button",{name:/Review next/}).tap();
+    await expect(page.locator("#inspector")).toBeFocused();
+    await page.getByLabel("Client answer").fill("Collect preferred times. Reception will call to confirm.");
+    await page.getByText("Review client answer").tap();
+    await page.getByRole("checkbox",{name:/I checked/}).tap();
+    await page.getByText("Accept reviewed reply").tap();
+    await page.getByText("Next open").tap();
+    await expect(page.locator("#inspector")).toHaveAccessibleName("Launch date");
+    await page.getByText("Open project brief").tap();
+    await page.getByRole("button",{name:"Preview",exact:true}).tap();
+    await expect(page.locator(".draftPreview")).toContainText("Reception will call");
+    await expect(page.getByText("Download for Word",{exact:false})).toBeVisible();
+    expect(requests).toBe(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  });
 });
