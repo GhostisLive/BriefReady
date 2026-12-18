@@ -156,3 +156,17 @@ test("live failures preserve the request", async ({page}) => {
   await page.getByRole("button",{name:"Request",exact:true}).click();
   await expect(page.getByLabel("01 / CLIENT REQUEST")).toHaveValue("Build a booking form.");
 });
+
+test("a guest can draft through a provider cooldown without account writes",async({page})=>{
+  const writes:string[]=[];
+  page.on("request",r=>{if(r.url().endsWith("/api/account") && r.method()==="POST") writes.push(r.method());});
+  await page.route("**/api/analyse",route=>route.fulfill({status:429,headers:{"Retry-After":"45"},json:{error:"Retry later."}}));
+  await page.goto("/");
+  await expect(page.getByText(/Guest mode/)).toBeVisible();
+  await page.getByLabel("01 / CLIENT REQUEST").fill("Allocate lockers.");
+  await page.getByRole("button",{name:"Find the missing pieces"}).click();
+  await expect(page.getByRole("button",{name:/Retry in/})).toBeDisabled();
+  await page.getByText("Draft manually").click();
+  await expect(page.locator("#brief")).toHaveValue(/Allocate lockers/);
+  expect(writes).toEqual([]);
+});

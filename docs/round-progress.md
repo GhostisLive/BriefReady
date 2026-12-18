@@ -1,5 +1,33 @@
 # BriefReady round progress
 
+## Backend verification · 18 December 2026
+
+| Check | Result |
+| --- | --- |
+| Offline unit tests | 182 passed, three live tests skipped |
+| Browser tests | 31 passed in 17.1 seconds, one skipped |
+| Static checks | TypeScript, lint and production build passed |
+| Guest recovery | Manual drafting worked during a simulated 429 with no account writes |
+| Live synthetic smoke request | HTTP 429 in 1,586.9 ms with a retry delay of 864 seconds |
+| Supabase | Two-owner SQL isolation, idempotent saves and stale-save rejection passed. Authenticated app test requires a confirmed test account. |
+
+The smoke test measures a rate-limit response. Successful live extraction latency and accuracy for this build remain unmeasured. The API reports Server-Timing per request and logs rolling p50 and p95 for the latest 100 calls per response status per instance. Concurrent identical requests share one inference and consume individual submission slots. The provider cooldown uses Retry-After seconds or a date and defaults to 30 seconds.
+
+The new conflict and workflow tests use simulated provider responses. Rules cover matching fee, prerequisite and mandatory versus prohibited clauses, plus selected staff versus automatic workflows. Suggested decision links use shared terms and a short synonym list. Review remains necessary. A service failure during the second pass leaves first-pass confirmations unresolved.
+
+Reproduce with `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` and `npm run test:e2e`. This run excluded the 100-request benchmark. Earlier scores below belong to the earlier extraction version.
+
+## Round 3 backend checkpoint · 18 December 2026
+
+Groq rate-limited request 36. The first 35 validated drafts recovered 88 of 88 explicit deliverables. Evidence, status and category each matched 112 of 113 labels. The scorer found zero unsupported confirmed deliverables, zero duplicate matches and zero validation failures in these drafts. Request 35 omitted the constraint “Exclude registration.” The remaining 65 requests are unscored. Both acceptance thresholds require the complete run.
+
+The benchmark normalizes CRLF before verifying the frozen fixture hash. It stores synthetic results under the ignored `.briefready/benchmarks/` directory by fixture, model and extraction source fingerprint. Run these commands from the same checkout with the project Node runtime.
+
+- Inspect saved results with `ROUND3_CACHED_ONLY=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/round3.test.ts`. An incomplete run reports its scores and exits with a failure.
+- Resume when quota is available with `RESUME_ROUND3=1 TEST_ROUND3=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/round3.test.ts`. A changed model or extraction source starts a fresh run.
+
+The 20-finding browser scenario passed. It checks question order, blocker counts, linked revisions and explicit checklist reselection after conflict resolution.
+
 ## Round 1 plan and current implementation
 
 | Planned capability | What a judge can verify |
@@ -10,7 +38,7 @@
 | Client clarification | Record a reply, review it, then accept it. Related decisions can reopen for review. |
 | Export | Edit and copy the brief, review deliverables for the checklist, and copy prioritised questions. |
 
-The project uses local React state for a single session. Refreshing clears the draft. Exact quotation checks verify source wording. A person still needs to check whether each interpretation follows from that wording.
+Guests lose drafts on refresh. Signed-in users can resume saved project versions. Exact quotation checks verify source wording. A person still needs to check whether each interpretation follows from that wording.
 
 ## Judging walkthrough
 

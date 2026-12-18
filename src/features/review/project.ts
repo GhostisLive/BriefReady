@@ -238,3 +238,25 @@ export function updatePieces(pieces: Piece[], key: string, patch: Partial<Piece>
       reply:undefined};
   });
 }
+
+// Only suggest matches. The reviewer decides which findings should reopen.
+export function suggestAffected(reply:string,pieces:Piece[],linked:string[]) {
+  const words=(text:string)=>new Set((text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter(w=>w.length>=3 && !/^(the|this|that|with|from|and|but|for|add|include|please|should|must|will|not|need|our|can|only|new|page|website|show|use|remove|also|have|are|all)$/.test(w)));
+  const aliases=new Map([
+    ["refunds","refund"],["reimburse","refund"],["reimbursement","refund"],
+    ["reservations","booking"],["reservation","booking"],["bookings","booking"],
+    ["payments","payment"],["checkout","payment"],["invoices","invoice"],
+    ["notifications","notification"],["alerts","notification"],["alert","notification"],
+    ["approvals","approval"],["approve","approval"],["exports","export"],
+  ]);
+  const canonical=(word:string)=>aliases.get(word) ?? word;
+  const tokens=new Set([...words(reply)].map(canonical));
+  return pieces.filter(p=>!linked.includes(p.key)).flatMap(p=>{
+    const title=words(p.name);
+    const terms=words([p.name,...p.evidence.map(e=>e.quote)].join(" "));
+    const matches=[...terms].filter(w=>tokens.has(canonical(w)));
+    return matches.length>=2 || (matches.length===1 && title.has(matches[0]) && matches[0].length>=5)
+      ? [{piece:p,matches}] : [];
+  }).sort((a,b)=>b.matches.length-a.matches.length).slice(0,3);
+}

@@ -1,0 +1,7 @@
+domain	request	labels
+Planetarium	Build a star map. Include a telescope booking form. No ticket sales.	deliverable:star map|deliverable:telescope booking form|constraint:ticket sales
+Recycling	Need two things — pickup calendar + recycling guide. No home deliveries.	deliverable:pickup calendar|deliverable:recycling guide|constraint:home deliveries
+Bakery	Please publish the allergen chart and cake gallery. We won’t take online orders.	deliverable:allergen chart|deliverable:cake gallery|constraint:online orders
+Port	Vessel tracker is required. Tide tables too. Exclude freight quotes.	deliverable:vessel tracker|deliverable:tide tables|constraint:freight quotes
+Archive	1) Oral history index\n2) Transcript search\nNo public uploads.	deliverable:oral history index|deliverable:transcript search|constraint:public uploads
+Sports	Scoreboard and team roster for launch, please. Skip live streaming.	deliverable:scoreboard|deliverable:team roster|constraint:live streaming

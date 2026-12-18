@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
+import { suggestAffected, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
 
 function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
   const spans = [...piece.evidence].sort((a,b) => a.start-b.start);
@@ -54,6 +54,7 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
   const {key, fork, reply} = piece;
   const links = affectedKeys(piece,pieces);
   const value = piece.answerDraft ?? "";
+  const suggestions=suggestAffected(value,pieces,links);
   const [ack, setAck] = useState(false);
   const pending = reply && /\b(?:undecided|not sure|not decided|haven[’']t decided|tbd|to be confirmed|don[’']t know)\b/i.test(reply.text);
   const conflict = piece.conflict || (reply && (piece.evidence.some(e => /\b(no|not|only|must|never|without|exclude|omit|disable|add|include|enable)\b|\d/i.test(e.quote)) || !!piece.deliverable || !!fork ||
@@ -151,6 +152,14 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       <label className="replyLabel" htmlFor="client-answer">Client answer</label>
       <p id="reply-guide" className="replyGuide">Step 1 of 2 · Paste the client’s exact words. You’ll review them before adding them to the brief.</p>
       <textarea id="client-answer" className="answer" aria-label="Client answer" aria-describedby="reply-guide" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
+      {suggestions.length>0 && <section className="evidence" aria-label="Suggested decisions">
+        <h3>May also be affected</h3>
+        <p>Link a decision to reopen it for review when you apply this reply.</p>
+        {suggestions.map(({piece:p,matches})=><p key={p.key}>
+          <button className="link" type="button" onClick={()=>update(key,{affected:[...(piece.affected ?? []),p.key]})}>Link {p.name}</button>
+          <br/><small>Related terms · {matches.slice(0,4).join(", ")}</small>
+        </p>)}
+      </section>}
       {pieces.length > 1 && <details>
         <summary>Does this reply affect other decisions?</summary>
         <p>Checked decisions reopen for separate review and leave the checklist.</p>

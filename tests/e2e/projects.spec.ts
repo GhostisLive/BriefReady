@@ -42,7 +42,7 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await expect(page.locator("footer")).toContainText("Version saved");
   await projects.click();
   const dashboard = page.getByRole("region",{name:"My projects"});
-  await dashboard.getByText("Rename").click();
+  await dashboard.getByRole("button",{name:"Rename",exact:true}).click();
   const title = page.getByRole("textbox",{name:"Project name"});
   await title.fill("   ");
   await title.press("Enter");

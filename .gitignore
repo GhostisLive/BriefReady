@@ -23,5 +23,6 @@ pnpm-lock.yaml
 pnpm-workspace.yaml
 docs/*
 !docs/round-progress.md
+!docs/cloud-release.md
 .briefready/
-
+backend.md

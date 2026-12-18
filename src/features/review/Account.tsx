@@ -9,9 +9,9 @@ export async function accountAction(data:object) {
   return result;
 }
 
-function PasswordField({mode}:{mode:"login"|"register"|"reset"}) {
+function PasswordField({mode,cloud=false}:{cloud?:boolean;mode:"login"|"register"|"reset"}) {
   const [revealed,setRevealed] = useState(false);
-  const minimum = mode==="reset" ? 8 : 4;
+  const minimum = mode==="reset" || (cloud && mode==="register") ? 8 : 4;
   return <div className="secretField">
     <label htmlFor="accountPassword">{mode==="reset" ? "New password" : "Password"}</label>
     <div>
@@ -30,7 +30,7 @@ function PasswordField({mode}:{mode:"login"|"register"|"reset"}) {
   </div>;
 }
 
-export default function Account({name,setName,busy}:{
+export default function Account({name,setName,busy,cloud}:{cloud:boolean;
   name:string|null;setName:(name:string|null)=>void;busy:boolean;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
@@ -139,7 +139,7 @@ export default function Account({name,setName,busy}:{
                 setCodeSent(true);
               })}>{codeSent ? "Resend code" : "Email a code"}</button>
             </div> : <>
-              <p>If <strong>{resetEmail}</strong> is registered, a code is on its way. It expires in 15 minutes.</p>
+              <p>If <strong>{resetEmail}</strong> is registered, a code is on its way. {!cloud && "It expires in 15 minutes."}</p>
               <input name="email" type="hidden" value={resetEmail}/>
             </>}
             <label>Verification code<input name="code" placeholder="Paste your code" required autoCapitalize="none" autoComplete="one-time-code"/></label>
@@ -157,18 +157,23 @@ export default function Account({name,setName,busy}:{
         const form=event.currentTarget;
         const fields=new FormData(form);
         void run(async()=>{
-          const result=await accountAction({action:register?"register":"login",email:register ? fields.get("email") : undefined,name:fields.get("username"),password:fields.get("password")});
+          const result=await accountAction({action:register?"register":"login",email:register ? fields.get("email") : undefined,name:fields.get(cloud && !register?"email":"username"),password:fields.get("password")});
           form.reset();
+          if(result.confirmation) {
+            switchForm("login");
+            setMessage("Check your inbox to confirm your email, then sign in.");
+            return;
+          }
           setName(result.name);
           modal.current?.close();
         });
       }}>
         {resetDone ? <p role="status">Password changed. Sign in with your new password.</p> :
           <p>{register ? "Save your briefs and keep track of every revision." : "Pick up where you left off in My Projects."}</p>}
-        {register && <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
-        <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required pattern="[A-Za-z0-9_\-]{3,32}" aria-describedby={register ? "usernameHint" : undefined} title="3–32 letters, numbers, underscores or hyphens"/></label>
+        {(cloud || register) && <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>}
+        {(!cloud || register) && <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required pattern="[A-Za-z0-9_\-]{3,32}" aria-describedby={register ? "usernameHint" : undefined} title="3–32 letters, numbers, underscores or hyphens"/></label>}
         {register && <small id="usernameHint">3–32 letters, numbers, underscores or hyphens</small>}
-        <PasswordField mode={register ? "register" : "login"}/>
+        <PasswordField cloud={cloud} mode={register ? "register" : "login"}/>
         {!register && <button type="button" className="link forgotLink" disabled={waiting} onClick={()=>switchForm("reset")}>Forgot password?</button>}
         <button className="primary" disabled={waiting}>{waiting ? "Please wait…" : register?"Create account":"Sign in"}</button>
         <div className="authSwitch">

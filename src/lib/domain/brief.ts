@@ -53,7 +53,7 @@ export function parseDraft(sourceInput: unknown, output: unknown) {
 
 export function checklistWording(value: string) {
   const wording = value.trim();
-  return !!wording && !/^(?:(?:at|by|around|before|after)\s+)?(?:\d{1,2}(?::\d\d)?\s*(?:am|pm)|\d{1,2}:\d\d|\d[\d,.]*\s*(?:usd|inr|eur|days?|weeks?|months?)?|today|tomorrow|next (?:week|month)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[.!]?$/i.test(wording)
+  return !!wording && !/^(?:without|no|never|exclude|avoid|omit|do not)\b|\bwithout (?:tracking|analytics)\b/i.test(wording) && !/^(?:(?:at|by|around|before|after)\s+)?(?:\d{1,2}(?::\d\d)?\s*(?:am|pm)|\d{1,2}:\d\d|\d[\d,.]*\s*(?:usd|inr|eur|days?|weeks?|months?)?|today|tomorrow|next (?:week|month)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[.!]?$/i.test(wording)
     && !/(?:[$₹£€]\s*\d|\b(?:budget|deadline|prefer(?:ably|ences?)?|tbd|maybe|might|possibly|undecided|unsure|if possible)\b)/i.test(wording)
     && !/^(?:launch|deliver|ship|finish|due) (?:at|on|in|by|before)\b/i.test(wording)
     && !/^(?:(?:we|i) (?:want|like) (?:it )?)?(?:modern|premium|simple|easy|asap|soon|blue|red|green)(?: and (?:modern|premium|simple|easy))?[.!]?$/i.test(wording)

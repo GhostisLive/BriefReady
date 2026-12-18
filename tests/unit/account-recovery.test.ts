@@ -23,7 +23,7 @@ it("deletes every revision of one owned project and rejects late autosaves",asyn
     expect((await send({action:"deleteProject",name:"someoneelse",id})).status).toBe(401);
     expect((await send({action:"deleteProject",name,id})).ok).toBe(true);
     expect((await save(id)).status).toBe(409);
-    const result = await GET(new NextRequest(url+"?versions=1",{headers})).json();
+    const result = await (await GET(new NextRequest(url+"?versions=1",{headers}))).json();
     expect(result.versions).toMatchObject([{id:other}]);
   } finally { vi.unstubAllEnvs(); }
 },30000);
@@ -44,12 +44,12 @@ it("verifies email and consumes a reset code once, revoking the previous session
     headers.cookie = registered.headers.get("set-cookie")!.split(";")[0];
     await send({action:"send",purpose:"verify"});
     expect((await send({action:"verify",code:code()})).ok).toBe(true);
-    expect((await GET(new NextRequest(url,{headers})).json()).verified).toBe(true);
+    expect((await (await GET(new NextRequest(url,{headers}))).json()).verified).toBe(true);
     await send({action:"send",purpose:"reset",email});
     const reset = {action:"reset",email,code:code(),password:"replacement"};
     expect((await send(reset)).ok).toBe(true);
     expect((await send(reset)).ok).toBe(false);
-    expect((await GET(new NextRequest(url,{headers})).json()).name).toBeNull();
+    expect((await (await GET(new NextRequest(url,{headers}))).json()).name).toBeNull();
     expect((await send({action:"login",name,password:"replacement"})).ok).toBe(true);
   } finally { vi.unstubAllEnvs(); }
 },30000);

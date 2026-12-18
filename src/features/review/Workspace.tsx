@@ -31,7 +31,7 @@ function downloadWord(text: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export default function Workspace({ initialDemo }: { initialDemo: boolean }) {
+export default function Workspace({ cloud, initialDemo }: { cloud:boolean; initialDemo: boolean }) {
   const [session, setSession] = useState(0);
   const [versions, setVersions] = useState<Snapshot[]>([]);
   const [name,setName] = useState<string|null>(null);
@@ -76,12 +76,12 @@ export default function Workspace({ initialDemo }: { initialDemo: boolean }) {
     setVersions(current=>current.filter(version=>version.id!==id));
     setSync("Project deleted.");
   }
-  return <ProjectSession key={session} name={name} setName={setName} sync={sync} versions={versions} save={save} removeProject={removeProject} initialDemo={initialDemo && session === 0} reset={() => setSession(session + 1)}/>;
+  return <ProjectSession cloud={cloud} key={session} name={name} setName={setName} sync={sync} versions={versions} save={save} removeProject={removeProject} initialDemo={initialDemo && session === 0} reset={() => setSession(session + 1)}/>;
 }
 
-function ProjectSession({ initialDemo, reset, versions, save, name, setName, sync, removeProject }: {
+function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setName, sync, removeProject }: {
   removeProject:(id:string)=>Promise<void>;
-  name:string|null; setName:(name:string|null)=>void; sync:string;
+  cloud:boolean; name:string|null; setName:(name:string|null)=>void; sync:string;
   initialDemo: boolean; reset: () => void; versions: Snapshot[]; save: (snapshot: Snapshot, confirmFirst?:boolean) => Promise<boolean>;
 }) {
   const [library,setLibrary] = useState(false);
@@ -305,7 +305,7 @@ function ProjectSession({ initialDemo, reset, versions, save, name, setName, syn
       </button>
       {name ? <button className="outline accountButton" aria-current={library ? "page" : undefined}
         disabled={busy} onClick={()=>setLibrary(true)}>My Projects</button> : null}
-      <Account key={name} name={name} setName={setName} busy={busy}/>
+      <Account cloud={cloud} key={name} name={name} setName={setName} busy={busy}/>
     </div></header>
     <main key={library ? "projects" : screen} className={library ? "body libraryPage" : "body"}>
     {!library && <>
@@ -597,7 +597,7 @@ function ProjectSession({ initialDemo, reset, versions, save, name, setName, syn
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 2v14M2 9h14"/></svg>
       Start new project
     </button>}
-    </main><footer className="footer"><span>{name ? saveNotice || "Live projects autosave to your account." : "Refreshing clears this session."}</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
+    </main><footer className="footer"><span>{name ? saveNotice || "Live projects autosave to your account." : "Guest mode · No sign-in needed. Refreshing clears this session."}</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
       <span className="mono" aria-live="polite">{project ? "DRAFT · " + open.length + " OPEN DECISION" + (open.length === 1 ? "" : "S") : "DRAFT"}</span>
     </footer>
   </div>;

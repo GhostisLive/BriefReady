@@ -17,7 +17,7 @@ A clearer client brief, before work begins.
 
 BriefReady turns a vague client request into evidence-linked requirements, focused clarification questions and an editable brief. Scope Forks expose alternative meanings before they become accidental commitments.
 
-**Status:** Paste a request for Groq analysis or draft manually. Review evidence and client replies before copying a checklist. Session data clears on refresh.
+**Status:** Paste a request for Groq analysis or draft manually. Review evidence and client replies before copying a checklist. Guests can work immediately. Sign in to keep live project revisions after refresh.
 
 ## Why evidence first
 
@@ -100,7 +100,7 @@ Every finding in the brief points at an exact span of the client's text, and the
 
 ## Limitations
 
-- One browser session holds the project. Copy your work before refreshing. Rebuilding an edited brief can replace manual changes.
+- Guests work in one browser session. Copy your work before refreshing. Rebuilding an edited brief can replace manual changes.
 - Input is limited to 10,000 characters. Provider availability, quota and response quality vary. After a failed analysis, retry or draft manually from the retained request.
 - Exact quotations establish where wording came from. They cannot prove that the interpretation is right. Review missing decisions, conflicts and checklist suggestions before sharing.
 - Rate limits apply per server instance. A scaled deployment needs shared enforcement.
@@ -156,7 +156,7 @@ The [five-case synthetic example](tests/e2e/pilot-synthetic.md) demonstrates how
 
 ## Round 3 review and evaluation
 
-Review shows estimation blockers and the reason each affects pricing. Set priority within the conflict, blocker or preference group under Edit client questions. Accepting or reopening a reply recalculates the queue. Add revised reply previews linked work before submission. Shared question IDs link automatically. Select other affected decisions manually. Earlier versions stay in this session until refresh.
+Review shows estimation blockers and the reason each affects pricing. Set priority within the conflict, blocker or preference group under Edit client questions. Accepting or reopening a reply recalculates the queue. Add revised reply previews linked work before submission. Shared question IDs link automatically. Suggested links are based on related terms. Review them before linking other decisions. Guest revisions last until refresh.
 
 On 17 December 2026 the live Groq run on the frozen 100 synthetic requests across ten industries validated 99 drafts. The requests use ten repeated templates. The scorer verifies source offsets and compares labels after normalizing case, terminal punctuation, leading action verbs and articles.
 
@@ -176,9 +176,11 @@ Run the live evaluation with `TEST_ROUND3=1 node --env-file=.env.local node_modu
 
 ## Accounts and request history
 
-Choose Sign in → Create account. Signed-in users can save a request manually. Live submissions save the original text before analysis, including when analysis fails. Request history lets users reopen and delete their own entries. Reviews and edited briefs remain in the current session. Sign out clears the workspace.
+Choose Sign in → Create account. Signed-in users can save a request manually. Live submissions save the original text before analysis, including when analysis fails. Request history lets users reopen and delete their own entries. Live reviews and edited briefs autosave as project versions. Wait for the save confirmation before leaving. Sign out clears the workspace.
 
-The Node server uses SQLite at `.briefready/history.sqlite`. Use a persistent writable disk for accounts and history. Passwords use salted scrypt hashes. Request text is stored as plaintext in the database. The browser test server uses an in-memory database.
+For cloud accounts see the [Supabase setup](docs/cloud-release.md). See [technical results](docs/round-progress.md) for test coverage and limitations.
+
+With cloud mode disabled, the Node server uses SQLite at `.briefready/history.sqlite`. Use a persistent writable disk for accounts and history. Passwords use salted scrypt hashes. Request text is stored as plaintext in the database. The browser test server uses an in-memory database.
 
 ## Team
 

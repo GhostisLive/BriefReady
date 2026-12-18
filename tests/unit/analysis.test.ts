@@ -269,7 +269,7 @@ it("deduplicates fragments without losing exclusions",async()=>{
   const clauses=["Build Home and Contact pages.","No payments.","Launch ASAP."];
   provider([...clauses, clauses[0]].map(explicit));
   const d=await analyse(clauses.join(" "));
-  expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- Build Home and Contact pages.");
+  expect(exportBrief(d,new Set(d.findings.map(f=>f.id))).checklist).toBe("- Home\n- Contact");
   expect(d.questions[0].category).toBe("timing");
 });
 
@@ -772,4 +772,60 @@ it("retains verified findings and signals partial recovery after a failed retry"
   expect(draft.findings.map(f=>f.status)).toEqual(["confirmed","missing"]);
   expect(JSON.stringify(draft)).not.toContain("payments");
   expect(draft.questions[0].text).toContain("could not be verified");
+});
+
+it("keeps Home, Contact and a contact form independently reviewable", async()=>{
+  const text="Build Home and Contact pages and a contact form.";
+  provider([explicit(text),explicit("Home"),explicit("contact form")]);
+  const draft=await analyse(text);
+  const work=draft.findings.filter(f=>f.category==="deliverable");
+  expect(work.map(f=>f.statement)).toEqual(["Home","Contact","a contact form"]);
+  for (const f of work) {
+    const e=f.evidence[0];
+    expect(text.slice(e.start,e.end)).toBe(f.statement);
+  }
+});
+
+it("isolates exclusions and removes invented topic details", async()=>{
+  const text="Add a map and display opening hours without tracking.";
+  provider([explicit(text),{...explicit("Add a map"),topic:"Live GPS tracking"}]);
+  const draft=await analyse(text);
+  expect(exportBrief(draft,new Set(draft.findings.map(f=>f.id))).checklist).toBe("- Add a map\n- display opening hours");
+  expect(draft.findings.some(f=>f.category==="constraint" && f.statement==="without tracking.")).toBe(true);
+  expect(JSON.stringify(draft)).not.toContain("GPS");
+});
+
+it("keeps assumed additions out of confirmations",async()=>{
+  provider([explicit("checkout")]);
+  const draft=await analyse("We assume checkout is included.");
+  expect(draft.findings[0].status).toBe("unclear");
+});
+
+it.each(["Every parcel ships at no cost. A shipping fee applies to every parcel.",
+  "Users may start without a licence. A licence is required before any user starts.",
+  "Biometrics are forbidden. Biometrics are mandatory."])("blocks incompatible rules for %s",async text=>{
+  provider(text.split(/(?<=\.) /).map(explicit));
+  const result=await analyse(text);
+  expect(result.findings.find(f=>f.conflict)?.evidence.map(e=>e.quote).join(" ")).toBe(text);
+  expect(result.findings.some(f=>f.status==="confirmed")).toBe(false);
+});
+
+it("keeps an action separate from its missing workflow",async()=>{
+  const quote="The system should allocate lockers.";
+  provider([explicit(quote)]);
+  const draft=await analyse(quote);
+  expect(draft.findings.filter(f=>f.fork && f.status==="unclear")).toHaveLength(1);
+  expect(draft.findings.some(f=>f.status==="confirmed" && !f.fork)).toBe(true);
+  provider([explicit(quote)]);
+  expect((await analyse(quote+" Process all allocations automatically.")).findings.some(f=>f.fork)).toBe(false);
+});
+
+it("keeps first-pass evidence unconfirmed when the review provider goes offline",async()=>{
+  const text="Add a map.";
+  const content=JSON.stringify({findings:[explicit(text)]});
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValueOnce(Response.json({choices:[{message:{content}}]}))
+    .mockResolvedValueOnce(new Response(null,{status:503})));
+  const draft=await analyse(text);
+  expect(draft.findings[0]).toMatchObject({status:"unclear",evidence:[{quote:text}]});
+  expect(draft.questions[0].text).toContain("review unavailable");
 });

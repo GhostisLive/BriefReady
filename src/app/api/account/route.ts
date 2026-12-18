@@ -1,3 +1,5 @@
+import { cloudEnabled } from "../../../utils/supabase/server";
+import { cloudAccount } from "../../../lib/server/supabase-account";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -44,6 +46,7 @@ function owner(req:NextRequest) {
 }
 
 export function GET(req:NextRequest) {
+  if(cloudEnabled()) return cloudAccount(undefined,req.nextUrl.searchParams);
   const name = owner(req);
   if (!name) return json({name:null,items:[]});
   const before = Number(req.nextUrl.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER);
@@ -80,6 +83,7 @@ const command = z.union([
   z.object({action:z.literal("deleteProject"),name:z.string(),id:z.uuid()}),
 ]);
 
+export type AccountCommand = z.infer<typeof command>;
 let active = 0;
 let attempts = 0;
 let resetAt = 0;
@@ -88,9 +92,13 @@ export async function POST(req:NextRequest) {
   if (!origin || !URL.canParse(origin) || new URL(origin).host !== req.headers.get("host") ||
       req.headers.get("content-type") !== "application/json") return error("Invalid request.",403);
   if (Number(req.headers.get("content-length"))>1000000) return error("Request too large.",413);
-  const parsed = command.safeParse(await req.json().catch(()=>null));
+  const body=await req.json().catch(()=>null);
+  const parsed = cloudEnabled() && body?.action==="login"
+    ? credentials.extend({action:z.literal("login"),name:z.email()}).safeParse(body)
+    : command.safeParse(body);
   if (!parsed.success) return error("Check your email, username, password or request length.");
   const data = parsed.data;
+  if(cloudEnabled()) return cloudAccount(data);
   const db = database();
   if (data.action==="deleteProject") {
     if (owner(req)!==data.name) return error("Sign in again to delete this project.",401);

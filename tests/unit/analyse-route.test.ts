@@ -8,7 +8,7 @@ afterEach(() => {
 
 it.each([
   [401, 503, "configuration"],
-  [429, 429, "limit"],
+
   [503, 503, "unavailable"],
   [0, 503, "connect"],
   [200, 502, "verify"],
@@ -58,7 +58,7 @@ const request = (body = '{"text":"Add a map."}') => new Request("http://localhos
 it("rejects invalid bodies before inference",async()=>{
   const fetch = vi.fn();
   vi.stubGlobal("fetch",fetch);
-  for(const body of ["{",'{"text":" "}',JSON.stringify({text:"x".repeat(10001)})])
+  for(const body of ["{","null","[]",'{"text":123}','{"text":["hi"]}','{"text":" "}',JSON.stringify({text:"x".repeat(10001)})])
     expect((await POST(request(body))).status).toBe(400);
   expect((await POST(request("x".repeat(64001)))).status).toBe(413);
   vi.stubEnv("GROQ_API_KEY","");
@@ -85,7 +85,7 @@ it("limits concurrent submissions and never retries timeouts",async()=>{
   vi.stubGlobal("fetch",fetch);
   vi.resetModules();
   const {POST:submit} = await import("../../src/app/api/analyse/route");
-  const responses = await Promise.all(Array.from({length:13},()=>submit(request())));
+  const responses = await Promise.all(Array.from({length:13},(_,i)=>submit(request(JSON.stringify({text:"Request "+i})))));
   expect(responses.filter(r=>r.status===504)).toHaveLength(12);
   expect(responses.find(r=>r.status===429)?.headers.get("Retry-After")).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(12);
@@ -138,4 +138,35 @@ it.each(["malformed","truncated","schema echo","bad envelope"])("fails safely af
   expect(response.status).toBe(502);
   expect(await response.text()).not.toContain("private");
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each(["", "bad date", "date"])("applies a cooldown for Retry-After %s",async value=>{
+  vi.resetModules();
+  vi.stubEnv("GROQ_API_KEY","test");
+  const {POST:submit}=await import("../../src/app/api/analyse/route");
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const fetch=vi.fn(async()=>new Response(null,{status:429,headers:{"Retry-After":value==="date"?"Thu, 01 Jan 2026 00:01:00 GMT":value}}));
+    vi.stubGlobal("fetch",fetch);
+    expect((await submit(request())).headers.get("Retry-After")).toBe(value==="date"?"60":"30");
+    expect((await submit(request())).status).toBe(429);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
+});
+
+it("shares concurrent repeats, releases failed work and rejects broken UTF-8",async()=>{
+  vi.resetModules();
+  vi.stubEnv("GROQ_API_KEY","test");
+  const {POST:submit}=await import("../../src/app/api/analyse/route");
+  const fetch=vi.fn(async()=>new Response(null,{status:503}));
+  vi.stubGlobal("fetch",fetch);
+  const responses=await Promise.all([submit(request()),submit(request())]);
+  expect(await responses[0].text()).toBe(await responses[1].text());
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect((await submit(request())).headers.get("Server-Timing")).toMatch(/analysis;dur=/);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  const bytes=new TextEncoder().encode('{"text":"x"}');
+  bytes[9]=255;
+  expect((await submit(new Request("http://localhost",{method:"POST",body:bytes}))).status).toBe(400);
 });

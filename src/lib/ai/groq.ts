@@ -34,8 +34,21 @@ export async function analyse(text: string, evaluation?: Evaluation) {
     return (await extract(text, signal, retry, evaluation)).draft;
   }
   // Keep invalid evidence out of the review context.
-  const reviewed = await extract(text, signal, "review", evaluation, extracted.findings);
-  return reviewed.draft;
+  try {
+    return (await extract(text, signal, "review", evaluation, extracted.findings)).draft;
+  } catch(error) {
+    // A service outage during review must never silently approve the first pass.
+    if (!(error instanceof ProviderError && error.status>=500) || evaluation) throw error;
+    const {findings}=extracted.draft;
+    const questions=[...extracted.draft.questions];
+    const pending=findings.map(f=>{
+      if(f.status!=="confirmed") return f;
+      const questionId="verify-"+f.id;
+      questions.push({id:questionId,category:f.category,text:"Automated review unavailable. Can you confirm this requirement: "+f.topic+"?"});
+      return {...f,status:"unclear" as const,questionId};
+    });
+    return parseDraft([{id:"request",kind:"request",text}],{findings:pending,questions});
+  }
 }
 
 class InvalidExtraction extends Error {}
@@ -198,6 +211,14 @@ function splitDecisions(f: Finding, text: string): Finding[] {
 
 function separateActions(f: Finding, text: string): Finding[] {
   if (f.status !== "confirmed" || f.conflict || !["deliverable","scope","acceptance"].includes(f.category)) return [f];
+  const excluded = /^(.+?)(?:,?\s+|;\s*)(without (?:tracking|analytics|cookies|ads|registration|payments)[.!]?)$/i.exec(f.quote);
+  if (excluded && /^(?:add|build|create|show|display|include|publish|provide)\b/i.test(excluded[1])) {
+    const [, work, restriction] = excluded;
+    return [
+      ...separateActions({...f,quote:sourceQuote(text,work),topic:work.slice(0,80)},text),
+      {...f,quote:sourceQuote(text,restriction),topic:restriction,category:"constraint",fork:null},
+    ];
+  }
   // A provider may include a separate prohibition in a confirmed action span.
   const exclusion = /^([\s\S]+?[.!;])\s+((?:no|exclude|omit|avoid|do not)\s+[^.!?;\n]+[.!]?)$/i.exec(f.quote);
   if (exclusion) {
@@ -248,6 +269,12 @@ function separateActions(f: Finding, text: string): Finding[] {
 // Split only lists of standalone features, never shared qualifiers or quantities.
 function splitFeatures(f: Finding, text: string): Finding[] {
   if (f.category !== "deliverable" || f.status !== "confirmed" || f.conflict) return [f];
+  const pages = /^(?:(?:we (?:want|need)|include|add|build|create)\s+)?(home)(?: page)?(?:,? and |, )(contact)(?: pages?)?(?:(?:,? and |, | with | plus )((?:a )?contact form))?[.!]?$/i.exec(f.quote);
+  if (pages) {
+    const parts = pages.slice(1).filter(Boolean);
+    if (parts.every(part=>text.indexOf(part)===text.lastIndexOf(part)))
+      return parts.map(quote=>({...f,quote,topic:quote,fork:null}));
+  }
   const parts = f.quote.replace(/^(?:we (?:want|need)|include|add|build|create)\s+/i,"")
     .split(/,\s*(?:and\s+)?|\s+and\s+/i).map(part=>part.trim());
   if (parts.length<2 || !parts.every(part=>
@@ -295,7 +322,9 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
     if (res.status === 400 && (await res.json().catch(() => null))?.error?.code === "json_validate_failed") {
       throw new SchemaRejection("Invalid structured output");
     }
-    throw new ProviderError(res.status, Number(res.headers.get("Retry-After")));
+    const retry=res.headers.get("Retry-After")?.trim() ?? "";
+    const delay=/^\d+(?:\.\d+)?$/.test(retry) ? Number(retry) : Math.ceil((Date.parse(retry)-Date.now())/1000);
+    throw new ProviderError(res.status, Number.isFinite(delay) && delay>0 ? delay : 0);
   }
   const result = await res.json();
   if (evaluation && Number.isSafeInteger(result?.usage?.total_tokens)) {
@@ -326,6 +355,7 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
   } catch (error) {
     if (mode === "initial" || !(error instanceof InvalidEvidence)) throw error;
     const {findings, conflicts} = review;
+    // Never discard a disputed clause while salvaging unrelated evidence.
     if (findings.length < 2 || findings.length > 100) throw error;
     // Isolate failed findings only after the provider has had a chance to correct them.
     const safe = findings.filter(f => {
@@ -334,7 +364,7 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
         validate(text, {findings:[{...f}], conflicts:[]});
         return true;
       } catch (failure) {
-        if (!(failure instanceof InvalidEvidence)) throw failure;
+        if (f.conflict || !(failure instanceof InvalidEvidence)) throw failure;
         return false;
       }
     });
@@ -429,7 +459,7 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
     return f.quote && start >= 0 && start < span.end && start + f.quote.length > span.start;
   })).map(f=>{
     if (f.status === "missing" || f.conflict) return f;
-    if (f.status === "confirmed" && /^(no\b|do not\b|avoid\b|exclude\b|omit\b|never\b)/i.test(f.quote))
+    if (f.status === "confirmed" && /^(without\b|no\b|do not\b|avoid\b|exclude\b|omit\b|never\b)/i.test(f.quote))
       return {...f, category:"constraint" as const};
     const start = text.indexOf(f.quote);
     if (f.status === "confirmed" && /(?:^|[.!?;,\n]|\bbut)\s*(?:do not|don['’]t|no|never|avoid|exclude|omit|without)\b[^.!?;\n]*$/i.test(text.slice(0,start)))
@@ -437,6 +467,9 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
     const left = text.slice(0,start).split(/[.!?;\n]|,\s*(?:but|and)\s+/i).at(-1)!;
     const right = text.slice(start+f.quote.length).split(/[.!?;\n]|,\s*(?:but|and)\s+/i)[0];
     const clause = (left+f.quote+(/[.!?;]$/.test(f.quote) ? "" : right)).trim();
+    if (f.status==="confirmed" && f.category==="deliverable" &&
+        /\b(?:assum(?:e|ing|ed)|presumably|perhaps|potentially|optional|maybe|could|if approved)\b/i.test(clause))
+      return {...f,status:"unclear" as const,topic:"Unconfirmed scope",fork:null,question:"Is this part of the agreed scope?"};
     if (/\bmay (?:add|include|offer|support)\b/i.test(clause))
       return {...f, quote:sourceQuote(text,clause), category:"scope" as const, status:"unclear" as const,
         topic:/\bpayments?\b/i.test(clause) ? "Optional payments" : "Optional feature",
@@ -568,6 +601,20 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
       question:"Which visual styles or references do you prefer?", conflict:false, quote:"", fork:null});
   }
   // A disputed source span cannot also establish a confirmed requirement.
+  // Preserve the requested capability separately from its undecided execution.
+  for (const f of [...remaining]) {
+    if (f.conflict || !f.quote || f.status==="missing" || f.fork) continue;
+    const action=/^(?:we need (?:a way )?to|let (?:people|users|customers)|the system should|please) ((?:reserve|hold|schedule|assign|allocate|arrange|approve|review|route|process|handle|request|book) [\p{L} -]{2,55})[.!]?$/iu.exec(f.quote)?.[1];
+    if (!action || /\b(?:only|always|never|automatic\w*|manual\w*|immediate\w*|without|after|before|if|and|or|not|by|via)\b/i.test(action)
+      || /\b(?:automatic\w*|manual\w*|staff approval|instant\w*|requires? approval)\b/i.test(text)
+      || remaining.some(other=>other.fork && other.quote.includes(action))) continue;
+    const fork={first:"Staff review",firstImplication:"Queue the request for staff to check and complete.",
+      second:"Automatic processing",secondImplication:"Define rules for completion and route exceptions to staff."};
+    const decision={category:"scope" as const,status:"unclear" as const,topic:action,fork,
+      question:"When users "+action+", should staff process each request or should the system apply rules automatically?"};
+    if(f.status==="unclear") Object.assign(f,decision);
+    else remaining.push({...f,...decision});
+  }
   const disputed = remaining.filter(f=>f.conflict && f.quote).map(f=>{
     const start = text.indexOf(f.quote);
     return {start,end:start+f.quote.length};
@@ -613,6 +660,8 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
       const quote = concrete[1];
       f = {...f,quote,topic:quote[0].toUpperCase()+quote.slice(1,80)};
     }
+    if (f.status==="confirmed" && f.category==="deliverable" && !f.quote.toLowerCase().includes(f.topic.toLowerCase()))
+      f = {...f,topic:f.quote.slice(0,80)};
     const statement = f.status === "missing" ? "To be confirmed" : f.quote;
     return { id: "f"+i, ...(f.fork ? {fork:f.fork} : {}), topic:f.topic.trim() || f.category, status: f.status, category: f.category, conflict: f.conflict, statement,
       questionId: f.question ? "q"+i : null, evidence: f.quote ? [{sourceId:"request", quote:f.quote,start,end:start+f.quote.length}] : [] };

@@ -19,6 +19,25 @@ export function scopeConflicts(text: string) {
         }
       }
     }
+    const free=/^(?:every|each) ([a-z -]+?) (?:is free(?: of charge)?|ships at no cost)$/.exec(clause);
+    const paid=/^(?:charge a fee for (?:each|every)|a (?:shipping )?fee applies to (?:each|every)) ([a-z -]+)$/.exec(clause);
+    if((free || paid) && !/\b(?:except|unless|if|during|launch|phase|later|for|when)\b/.test((free ?? paid)![1])) {
+      const subject=(free ?? paid)![1];
+      directives.push({...span,category:"constraint",target:"fee:"+subject,value:free?"free":"paid",
+        question:"Should each "+subject+" be free or carry a fee?"});
+    }
+    const access=/^(\w+) (?:can|may) (\w+) without (?:a |an )?([a-z -]+)$/.exec(clause);
+    const required=/^(?:a |an )?([a-z -]+?) is (?:mandatory|required) before any (\w+) (\w+)s$/.exec(clause);
+    if(access || required) {
+      const subject=access?.[1].replace(/s$/,"") ?? required![2];
+      const action=access?.[2] ?? required![3];
+      const prerequisite=access?.[3] ?? required![1];
+      directives.push({...span,category:"scope",target:[subject,action,prerequisite].join(":"),value:access?"optional":"required",
+        question:"Is "+prerequisite+" required to "+action+"?"});
+    }
+    const rule=/^([a-z -]+?) (?:is|are) (required|mandatory|forbidden|prohibited|optional)$/.exec(clause);
+    if(rule) directives.push({...span,category:"scope",target:"rule:"+rule[1],
+      value:/required|mandatory/.test(rule[2])?"required":"other",question:"Is "+rule[1]+" required?"});
     const feature = /^(add|include|enable|exclude|omit|disable|no|do not (?:add|include|enable))\s+(.+)$/.exec(clause);
     const date = /^(launch|ship|deliver|design)(?: deadline)? (?:in|on|by) (january|february|march|april|may|june|july|august|september|october|november|december)(?: (\d{1,2}))?(?: instead)?$/.exec(clause);
     const price = /^((?:[a-z]+ )?(?:budget|price))(?::| is)?\s*([₹$€£]?)\s*(\d[\d,]*)$/.exec(clause);
