@@ -12,6 +12,7 @@ function providerLimit() {
 }
 
 const timings = new Map<number,number[]>();
+// In-flight repeats share one budget slot. Never retain completed requests.
 const pending = new Map<string,Promise<Response>>();
 
 export async function POST(req: Request) {
@@ -52,14 +53,13 @@ async function handleAnalysis(req: Request) {
   if (!process.env.GROQ_API_KEY) return error("Analysis is not configured.",503);
   if (Date.now() < providerRetryAt) return providerLimit();
   if (Date.now() >= reset) { reset = Date.now()+60000; calls = 0; }
+  const existing=pending.get(text);
+  if(existing) return (await existing).clone();
   if (++calls > 12) {
     const seconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
     return Response.json({error:`Analysis limit reached. Retry in ${seconds} seconds.`},
       {status:429, headers:{"Retry-After":String(seconds)}});
   }
-  // Share only in-flight work. Each caller needs its own response stream.
-  const existing=pending.get(text);
-  if(existing) return (await existing).clone();
   const work=infer(text).finally(()=>pending.delete(text));
   pending.set(text,work);
   return (await work).clone();

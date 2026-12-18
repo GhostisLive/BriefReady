@@ -100,7 +100,7 @@ Every finding in the brief points at an exact span of the client's text, and the
 
 ## Limitations
 
-- Guests work in one browser session. Copy your work before refreshing. Rebuilding an edited brief can replace manual changes.
+- Guest recovery is off by default. Select **Keep draft after refresh in this tab** on Request, then **Restore guest draft** after a reload. Clearing the checkbox removes the stored copy. Rebuilding an edited brief can replace manual changes.
 - Input is limited to 10,000 characters. Provider availability, quota and response quality vary. After a failed analysis, retry or draft manually from the retained request.
 - Exact quotations establish where wording came from. They cannot prove that the interpretation is right. Review missing decisions, conflicts and checklist suggestions before sharing.
 - Rate limits apply per server instance. A scaled deployment needs shared enforcement.
@@ -181,6 +181,12 @@ Choose Sign in → Create account. Signed-in users can save a request manually. 
 For cloud accounts see the [Supabase setup](docs/cloud-release.md). See [technical results](docs/round-progress.md) for test coverage and limitations.
 
 With cloud mode disabled, the Node server uses SQLite at `.briefready/history.sqlite`. Use a persistent writable disk for accounts and history. Passwords use salted scrypt hashes. Request text is stored as plaintext in the database. The browser test server uses an in-memory database.
+
+## Technical documentation
+
+- [System architecture and database diagrams](docs/architecture.md)
+- [Technical evaluation and release gaps](docs/technical-evaluation.md)
+- [Cloud access and password recovery](docs/cloud-release.md)
 
 ## Team
 

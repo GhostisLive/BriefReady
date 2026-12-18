@@ -128,7 +128,7 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
             <p>This permanently removes your requests and project history.</p>
             <label>Current password<input type="password" name="password" required autoComplete="current-password"/></label>
           </> : recovering && !resetEmail ? <>
-            <p>Enter your account email to get a password reset code.</p>
+            <p>Enter your account email to get {cloud ? "password reset instructions" : "a password reset code"}.</p>
             <label>Account email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>
           </> : <>
             {name ? <div className="verificationAddress">
@@ -139,17 +139,17 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
                 setCodeSent(true);
               })}>{codeSent ? "Resend code" : "Email a code"}</button>
             </div> : <>
-              <p>If <strong>{resetEmail}</strong> is registered, a code is on its way. {!cloud && "It expires in 15 minutes."}</p>
+              <p>If <strong>{resetEmail}</strong> is registered, {cloud ? "open the reset link in this browser or enter the code from your email below." : "a code is on its way. It expires in 15 minutes."}</p>
               <input name="email" type="hidden" value={resetEmail}/>
             </>}
             <label>Verification code<input name="code" placeholder="Paste your code" required autoCapitalize="none" autoComplete="one-time-code"/></label>
             {name && <p className="codeHint">Codes expire after 15 minutes.</p>}
             {!name && <PasswordField mode="reset"/>}
           </>}
-          <button className={panel==="Delete account" ? "primary destructive" : "primary"} disabled={waiting}>{name ? panel : waiting ? "Please wait…" : resetEmail ? "Reset password" : "Email a code"}</button>
+          <button className={panel==="Delete account" ? "primary destructive" : "primary"} disabled={waiting}>{name ? panel : waiting ? "Please wait…" : resetEmail ? "Reset password" : cloud ? "Send reset email" : "Email a code"}</button>
         </form>}
         {recovering ? <div className="authSwitch">
-          {resetEmail && <button className="link" disabled={waiting} onClick={()=>switchForm("reset")}>Request another code</button>}
+          {resetEmail && <button className="link" disabled={waiting} onClick={()=>switchForm("reset")}>{cloud ? "Resend reset email" : "Request another code"}</button>}
           <button className="link" disabled={waiting} onClick={()=>switchForm("login")}>Back to sign in</button>
         </div> : panel!=="Account settings" && <p><button className="link" disabled={waiting} onClick={()=>{setMessage("");setPanel("Account settings");}}>Back</button></p>}
       </section> : <form key={authSession+"-"+register} onSubmit={event=>{

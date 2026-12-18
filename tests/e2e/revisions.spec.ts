@@ -48,7 +48,12 @@ test("20 decisions recalculate priority, linked blockers and revision history",a
   await page.getByText("Add revised reply").click();
   await answer.fill("Remove the catalog. Switch to daily.");
   await page.getByText("Does this reply affect other decisions?").click();
-  await page.getByRole("checkbox",{name:"Catalog",exact:true}).check();
+  const catalog=page.getByRole("checkbox",{name:"Catalog",exact:true});
+  await expect(catalog).toBeChecked();
+  await expect(page.getByText(/Possible contradiction with the accepted reply/).first()).toBeVisible();
+  await catalog.uncheck();
+  await expect(page.getByLabel("Impact preview")).not.toContainText("Removed from checklist");
+  await catalog.check();
   await expect(page.getByLabel("Impact preview")).toContainText("Removed from checklist");
   await count(17);
   await page.getByText("Review client answer").click();

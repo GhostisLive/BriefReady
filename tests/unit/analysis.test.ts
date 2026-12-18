@@ -829,3 +829,59 @@ it("keeps first-pass evidence unconfirmed when the review provider goes offline"
   expect(draft.findings[0]).toMatchObject({status:"unclear",evidence:[{quote:text}]});
   expect(draft.questions[0].text).toContain("review unavailable");
 });
+
+it("extracts distinct simple features without spending provider quota",async()=>{
+  const fetch=vi.fn();
+  vi.stubGlobal("fetch",fetch);
+  const draft=await analyse("Include a blog, a map and a contact form.");
+  expect(draft.findings.map(f=>f.statement)).toEqual(["a blog","a map","a contact form"]);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each(["Our current platform has reporting.","We already have a mobile app.","Payments are out of scope.","Skip the newsletter.","We will provide photos.","Feedback is not required."])("does not turn context into scope: %s",async text=>{
+  provider([explicit(text)]);
+  const draft=await analyse(text);
+  expect(draft.findings.some(f=>f.category==="deliverable" && f.status==="confirmed")).toBe(false);
+});
+
+it.each([["Launch by 03/04/2027.","timing"],["We have roughly USD 2000 available.","constraint"]])("questions an ambiguous term: %s",async(text,category)=>{
+  provider([explicit(text)]);
+  const result=await analyse(text);
+  expect(result.findings[0]).toMatchObject({category,status:"unclear"});
+});
+
+it("collapses equivalent feature names and preserves different variants",async()=>{
+  const statements=["Create a photo gallery.","Add an image gallery.","Add a private image gallery."];
+  provider(statements.map(explicit));
+  const draft=await analyse(statements.join(" "));
+  expect(draft.findings.map(f=>f.statement)).toEqual([statements[0],statements[2]]);
+});
+
+it.each([
+  ["The legacy site supports online booking.","online booking"],
+  ["We currently offer delivery.","delivery"],
+  ["The inventory dashboard is for reference only.","inventory dashboard"],
+  ["The client will supply product photos.","product photos"],
+])("does not promote a context fragment in %s",async(text,quote)=>{
+  provider([explicit(quote)]);
+  const draft=await analyse(text);
+  expect(draft.findings.some(f=>f.category==="deliverable" && f.status==="confirmed")).toBe(false);
+});
+
+it.each([
+  "The directory is public. Only members can access the directory.",
+  "All reviews must be anonymous. Users must include their full name on every review.",
+  "Enable password recovery. Exclude password reset.",
+])("surfaces incompatible implications with both source clauses: %s",async text=>{
+  provider(text.split(/(?<=\.) /).map(explicit));
+  const conflict=(await analyse(text)).findings.find(f=>f.conflict);
+  expect(conflict?.status).toBe("unclear");
+  expect(conflict?.evidence.map(e=>e.quote).join(" ")).toBe(text);
+});
+
+it("combines synonymous capabilities without merging a qualified alternative",async()=>{
+  const rows=["Add password recovery.","Let users reset their passwords.","Add admin password recovery."];
+  provider(rows.map(explicit));
+  const result=await analyse(rows.join(" "));
+  expect(result.findings.map(f=>f.statement)).toEqual([rows[0],rows[2]]);
+});

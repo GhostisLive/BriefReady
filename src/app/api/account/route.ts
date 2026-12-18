@@ -93,6 +93,10 @@ export async function POST(req:NextRequest) {
       req.headers.get("content-type") !== "application/json") return error("Invalid request.",403);
   if (Number(req.headers.get("content-length"))>1000000) return error("Request too large.",413);
   const body=await req.json().catch(()=>null);
+  if(cloudEnabled() && body?.action==="recoverLink") {
+    const link=z.object({action:z.literal("recoverLink"),code:z.string().trim().min(1).max(1024),password:z.string().min(8).max(128)}).safeParse(body);
+    return link.success ? cloudAccount(link.data) : error("Check the link and use at least eight characters.");
+  }
   const parsed = cloudEnabled() && body?.action==="login"
     ? credentials.extend({action:z.literal("login"),name:z.email()}).safeParse(body)
     : command.safeParse(body);

@@ -10,7 +10,7 @@ function json(data:object,status=200) {
 const fail=(error:string,status=400)=>json({error},status);
 const unavailable=()=>fail("Cloud history is unavailable. Please retry.",503);
 
-export async function cloudAccount(cmd?:AccountCommand,params=new URLSearchParams()) {
+export async function cloudAccount(cmd?:AccountCommand | {action:"recoverLink";code:string;password:string},params=new URLSearchParams()) {
   const db=createClient(await cookies());
   const auth=db.auth;
   if (cmd?.action==="logout") {
@@ -24,15 +24,30 @@ export async function cloudAccount(cmd?:AccountCommand,params=new URLSearchParam
     return json({confirmation:true});
   }
   if(cmd?.action==="send" && cmd.purpose==="reset" && cmd.email) {
-    const {error}=await auth.resetPasswordForEmail(cmd.email);
-    return error ? fail("Unable to request a code. Try again later.") : json({ok:true});
+    const base=process.env.BRIEFREADY_SITE_URL || "http://127.0.0.1:3000";
+    const {error}=await auth.resetPasswordForEmail(cmd.email,{redirectTo:new URL("/auth/recover",base).href});
+    if(error?.status===429) return fail("Too many reset requests. Wait before retrying.",429);
+    if(error && (!error.status || error.status>=500)) return fail("Recovery service unavailable. Please retry later.",503);
+    return json({ok:true});
   }
-  if(cmd?.action==="reset") {
-    const {error}=await auth.verifyOtp({email:cmd.email,token:cmd.code.trim(),type:"recovery"});
-    if(error) return fail("Invalid or expired reset code.");
-    const changed=await auth.updateUser({password:cmd.password});
-    await auth.signOut();
-    return changed.error ? fail("Password update failed. Request another code.") : json({ok:true});
+  if(cmd?.action==="reset" || cmd?.action==="recoverLink") {
+    if(cmd.action==="recoverLink") {
+      const {data,error}=await auth.exchangeCodeForSession(cmd.code);
+      if(error || !data.session) return fail("Invalid or expired link. Request another in the same browser.");
+      if(!("redirectType" in data) || data.redirectType!=="recovery") {
+        await auth.signOut({scope:"local"});
+        return fail("This is not a password recovery link.");
+      }
+    } else {
+      const {error}=await auth.verifyOtp({email:cmd.email,token:cmd.code.trim(),type:"recovery"});
+      if(error) return fail("Invalid or expired reset code.");
+    }
+    try {
+      const changed=await auth.updateUser({password:cmd.password});
+      return changed.error ? fail("Password update failed. Request another link or code.") : json({ok:true});
+    } finally {
+      await auth.signOut({scope:"global"});
+    }
   }
   const login=cmd?.action==="login";
   const {data:{user},error}=login

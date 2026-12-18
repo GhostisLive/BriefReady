@@ -53,3 +53,21 @@ it("verifies email and consumes a reset code once, revoking the previous session
     expect((await send({action:"login",name,password:"replacement"})).ok).toBe(true);
   } finally { vi.unstubAllEnvs(); }
 },30000);
+
+it("rejects foreign origins, unowned writes and replay of a signed-out session",async()=>{
+  vi.stubEnv("BRIEFREADY_TEST_DB","memory");
+  const origin="http://localhost",url=origin+"/api/account";
+  const headers={origin,host:"localhost","content-type":"application/json",cookie:""};
+  const send=(data:object,from=origin)=>POST(new NextRequest(url,{headers:{...headers,origin:from},method:"POST",body:JSON.stringify(data)}));
+  try {
+    const name="replaytest";
+    const registration=await send({action:"register",name,password:"temporary-qa",email:"replay@example.com"});
+    headers.cookie=registration.headers.get("set-cookie")!.split(";")[0];
+    expect((await send({action:"logout"},"https://elsewhere.invalid")).status).toBe(403);
+    expect((await send({action:"save",name:"someoneelse",body:"private"})).status).toBe(401);
+    expect((await send({action:"save",name,body:"test"})).status).toBe(200);
+    expect((await send({action:"logout"})).status).toBe(200);
+    expect((await send({action:"save",name,body:"replay"})).status).toBe(401);
+    expect((await (await GET(new NextRequest(url,{headers}))).json()).name).toBeNull();
+  } finally {vi.unstubAllEnvs();}
+});

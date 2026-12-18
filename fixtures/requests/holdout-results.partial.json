@@ -1,0 +1,32 @@
+{
+  "fingerprint": "5f6f8f4c8d59",
+  "model": "openai/gpt-oss-20b",
+  "expected": 6,
+  "completed": 2,
+  "failures": 0,
+  "checks": 6,
+  "missed": 0,
+  "matchedFraction": 1,
+  "latencyMs": {
+    "samples": 2,
+    "p50": 1390,
+    "p95": 1431
+  },
+  "interruption": {
+    "status": 429,
+    "retryAfter": 864
+  },
+  "domains": [
+    {
+      "domain": "Planetarium",
+      "missed": [],
+      "elapsedMs": 1431
+    },
+    {
+      "domain": "Recycling",
+      "missed": [],
+      "elapsedMs": 1390
+    }
+  ],
+  "scope": "Partial snapshot before the final background-information guard. Only labelled checks are scored. No population-level accuracy or latency claim."
+}

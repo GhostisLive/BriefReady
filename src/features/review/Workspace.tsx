@@ -6,6 +6,10 @@ import { ActionIcon, LibraryFilters, LibraryTitle, SavedTime } from "./Library";
 import Assembly from "./Assembly";
 import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions, projectProgress, readiness, blockerProgress, priorities } from "./project";
 
+const guestKey="briefready.guest.v1";
+function clearGuest() {
+  try { sessionStorage.removeItem(guestKey); } catch { /* storage disabled */ }
+}
 type Screen = "Request" | "Review" | "Brief";
 type Snapshot = { id:string; revision:string; archived:boolean; created:number; project: Project; manual: string | null; stale: boolean; draft: string; status: string };
 
@@ -60,12 +64,17 @@ export default function Workspace({ cloud, initialDemo }: { cloud:boolean; initi
   const [session, setSession] = useState(0);
   const [versions, setVersions] = useState<Snapshot[]>([]);
   const [name,setName] = useState<string|null>(null);
+  const [guest,setGuest] = useState(false);
   const [sync,setSync] = useState("");
   const queue = useRef(Promise.resolve());
   const pending = useRef(0);
   useEffect(()=>{
     const controller = new AbortController();
-    fetch("/api/account",{signal:controller.signal}).then(r=>r.json()).then(data=>setName(current=>current ?? data.name)).catch(()=>{});
+    fetch("/api/account",{signal:controller.signal}).then(r=>r.json()).then(data=>{
+      if(controller.signal.aborted) return;
+      setName(current=>current ?? data.name);
+      setGuest(data.name===null);
+    }).catch(()=>{});
     return ()=>controller.abort();
   },[]);
   useEffect(()=>{
@@ -101,12 +110,12 @@ export default function Workspace({ cloud, initialDemo }: { cloud:boolean; initi
     setVersions(current=>current.filter(version=>version.id!==id));
     setSync("Project deleted.");
   }
-  return <ProjectSession cloud={cloud} key={session} name={name} setName={setName} sync={sync} versions={versions} save={save} removeProject={removeProject} initialDemo={initialDemo && session === 0} reset={() => setSession(session + 1)}/>;
+  return <ProjectSession guest={guest && !name} cloud={cloud} key={session} name={name} setName={setName} sync={sync} versions={versions} save={save} removeProject={removeProject} initialDemo={initialDemo && session === 0} reset={() => setSession(session + 1)}/>;
 }
 
-function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setName, sync, removeProject }: {
+function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name, setName, sync, removeProject }: {
   removeProject:(id:string)=>Promise<void>;
-  cloud:boolean; name:string|null; setName:(name:string|null)=>void; sync:string;
+  guest:boolean; cloud:boolean; name:string|null; setName:(name:string|null)=>void; sync:string;
   initialDemo: boolean; reset: () => void; versions: Snapshot[]; save: (snapshot: Snapshot, confirmFirst?:boolean) => Promise<boolean>;
 }) {
   const [library,setLibrary] = useState(false);
@@ -127,10 +136,8 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
   const [undo,setUndo] = useState<Project|null>(null);
   const [dark,setDark] = useState(false);
   useEffect(()=>{
-    const preferred = localStorage.getItem("briefready-theme");
-    const enabled = preferred ? preferred==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    document.documentElement.classList.toggle("dark",enabled);
-    const frame = requestAnimationFrame(()=>setDark(enabled));
+    document.documentElement.classList.remove("dark");
+    const frame = requestAnimationFrame(()=>setDark(false));
     return ()=>cancelAnimationFrame(frame);
   },[]);
   const [saved,setSaved] = useState("");
@@ -165,6 +172,47 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
   }, [retryIn]);
   const [manual, setManual] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  const [remember,setRemember]=useState(false);
+  const [canRestore,setCanRestore]=useState(false);
+  const [storageError,setStorageError]=useState(false);
+  useEffect(()=>{
+    if(!guest || demo) return;
+    const frame=requestAnimationFrame(()=>{
+      try { setCanRestore(!!sessionStorage.getItem(guestKey)); }
+      catch { setStorageError(true); }
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[guest,demo]);
+  useEffect(()=>{
+    if(!guest || !remember || demo || project?.demo) return;
+    try {
+      sessionStorage.setItem(guestKey,JSON.stringify({input,project,manual,screen,selected,stale}));
+    } catch {
+      const frame=requestAnimationFrame(()=>setStorageError(true));
+      return ()=>cancelAnimationFrame(frame);
+    }
+  },[guest,remember,demo,input,project,manual,screen,selected,stale]);
+  function forgetGuest() {
+    clearGuest();
+    setCanRestore(false);
+    setRemember(false);
+  }
+  function restoreGuest() {
+    try {
+      const data=JSON.parse(sessionStorage.getItem(guestKey) ?? "null");
+      if(!data || typeof data.input!=="string" || data.input.length>10000 ||
+         (data.manual!==null && typeof data.manual!=="string") ||
+         !["Request","Review","Brief"].includes(data.screen) ||
+         (!data.project && data.screen!=="Request") ||
+         (data.project && (data.project.demo || typeof data.project.source!=="string" ||
+           !Array.isArray(data.project.pieces) || !data.project.pieces.every((p:Piece)=>p && typeof p.name==="string" && Array.isArray(p.evidence)))))
+        throw Error();
+      if((input || project) && !confirm("Replace your current work with the saved guest draft?")) return;
+      setInput(data.input); setProject(data.project); setManual(data.manual);
+      setStale(!!data.stale); setSelected(data.selected); setScreen(data.screen);
+      setCanRestore(false); setRemember(true); setFailed(false); notify("");
+    } catch { forgetGuest(); notify("This guest draft could not be read."); }
+  }
   const editor = useRef<HTMLTextAreaElement>(null);
   const pieces = project?.pieces || [];
   const hasReview = pieces.length>0 || !!project?.dismissed?.length;
@@ -340,7 +388,6 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       <button className="outline themeToggle" aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-pressed={dark} onClick={()=>{
         document.documentElement.classList.toggle("dark",!dark);
         setDark(!dark);
-        localStorage.setItem("briefready-theme",dark ? "light" : "dark");
       }}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {dark ? <>
@@ -351,7 +398,7 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       </button>
       {name ? <button className="outline accountButton" aria-current={library ? "page" : undefined}
         disabled={busy} onClick={()=>setLibrary(true)}>My Projects</button> : null}
-      <Account cloud={cloud} key={name} name={name} setName={setName} busy={busy}/>
+      <Account cloud={cloud} key={name} name={name} setName={next=>{if(next) forgetGuest(); setName(next);}} busy={busy}/>
     </div></header>
     <main key={library ? "projects" : screen} className={library ? "body libraryPage" : "body"}>
     {!library && <>
@@ -423,6 +470,13 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
           setStale(false);
           navigate("Brief");
         }}>Draft manually</button>}
+        {guest && !demo && <div className="disclosure">
+          {storageError ? <span role="alert">Tab storage unavailable. Copy your work before refreshing.</span> :
+          canRestore && !remember ? <>
+            <button type="button" className="link" disabled={busy} onClick={restoreGuest}>Restore guest draft</button>
+            {" · "}<button type="button" className="link" onClick={forgetGuest}>Discard saved draft</button>
+          </> : <label><input type="checkbox" checked={remember} onChange={e=>e.target.checked?setRemember(true):forgetGuest()}/> Keep draft after refresh in this tab</label>}
+        </div>}
       </form>
     </div>}
     {screen === "Review" && project && hasReview && <Assembly project={project} answers={answers} selected={selected} changeFindings={(next,dismissed)=>{
@@ -690,12 +744,12 @@ function ProjectSession({ cloud, initialDemo, reset, versions, save, name, setNa
       </article>)}
     </section>}
     {!library && project && <button className="primary resetProject" disabled={busy} onClick={() => {
-      if (window.confirm("Discard this request, answers and edits and start a new project?")) reset();
+      if (window.confirm("Discard this request, answers and edits and start a new project?")) { if(guest && remember) forgetGuest(); reset(); }
     }}>
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 2v14M2 9h14"/></svg>
       Start new project
     </button>}
-    </main><footer className="footer"><span>{name ? saveNotice || "Live projects autosave to your account." : "Guest mode · No sign-in needed. Refreshing clears this session."}</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
+    </main><footer className="footer"><span>{name ? saveNotice || "Live projects autosave to your account." : storageError ? "Guest mode · Copy your draft before leaving." : remember && !demo ? "Guest mode · Saved in this tab." : "Guest mode · No sign-in needed. Refreshing clears this session."}</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
       <span className="mono" aria-live="polite">{project ? "DRAFT · " + open.length + " OPEN DECISION" + (open.length === 1 ? "" : "S") : "DRAFT"}</span>
     </footer>
   </div>;

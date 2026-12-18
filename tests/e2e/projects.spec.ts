@@ -1,13 +1,17 @@
 import {test,expect} from "@playwright/test";
 import {randomUUID} from "node:crypto";
 
-test("dark mode persists on the mobile brief",async ({page})=>{
+test("light mode opens by default and dark mode can be selected",async ({page})=>{
   await page.setViewportSize({width:375,height:812});
+  await page.emulateMedia({colorScheme:"dark"});
   await page.goto("/?demo=1");
   const toggle = page.locator("header").getByRole("button",{name:"Dark mode"});
   await expect(toggle).toHaveText("");
   await toggle.click();
+  await expect(page.locator("html")).toHaveClass("dark");
   await page.reload();
+  await expect(page.locator("html")).not.toHaveClass("dark");
+  await toggle.click();
   await expect(page.locator("html")).toHaveClass("dark");
   await page.screenshot({path:"test-results/dark-review.png",fullPage:true});
   await page.getByRole("button",{name:"Brief",exact:true}).click();

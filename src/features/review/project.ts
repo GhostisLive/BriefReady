@@ -14,6 +14,7 @@ export type Piece = {
   selection?: string; edit?: string;
   questionId?: string;
   affected?: string[];
+  skippedLinks?: string[];
   revision?: {text:string; question:string};
   reply?: { questionId?:string; affectedFindingIds?:string[]; text: string; question: string; reviewed: boolean };
   key: string; name: string; type: "confirmed" | "unclear" | "missing";
@@ -164,8 +165,59 @@ export function blockerReason(p: Piece) {
   }
 }
 
+export function revisionWarnings(piece:Piece,value:string) {
+  const previous=piece.reply?.reviewed ? piece.reply : piece.history?.findLast(r=>r.reviewed);
+  if(!previous || !value.trim()) return [];
+  const clean=(s:string)=>s.trim().toLowerCase().replace(/[.!?]+$/,"");
+  const old=clean(previous.text), next=clean(value);
+  if(old===next) return [];
+  const incompatible=[
+    [/\b(?:public|open to everyone|anyone)\b/,/\b(?:members only|private|staff only|restricted access)\b/],
+    [/\b(?:free of charge|at no cost|complimentary)\b/,/\b(?:charge a fee|paid|payment required)\b/],
+    [/\b(?:instantly|automatically|instant confirmation)\b/,/\b(?:staff review|manual approval|manually)\b/],
+    [/\b(?:anonymous|anonymously)\b/,/\b(?:full name|verified identity|real name)\b/],
+  ].some(([a,b])=>(a.test(old)&&b.test(next)) || (b.test(old)&&a.test(next)));
+  const negative=/\b(?:no|not|never|without|remove|exclude|cancel|disable|omit|don['’]t)\b/;
+  const change=/\b(?:daily|weekly|monthly|yearly|manual|automatic|annually|\d+(?:[.,]\d+)?)\b/g;
+  const before=old.match(change) ?? [], after=new Set(next.match(change) ?? []);
+  const warnings:string[]=[];
+  if(incompatible || negative.test(old)!==negative.test(next) || (before.length && after.size && before.some(word=>!after.has(word))))
+    warnings.push("Possible contradiction with the accepted reply. Check the changed terms.");
+  if(!/^(?:no|do not|don['’]t|never)\b/.test(next) &&
+    (/\b(?:also|additionally|in addition|extra|new|plus)\b/.test(next) ||
+     /\b(?:add|include|build|create)\b/.test(next) && !/\b(?:add|include|build|create)\b/.test(old)))
+    warnings.push("Possible scope expansion. Review cost and delivery changes before accepting.");
+  return warnings;
+}
+
+export function automaticLinks(piece:Piece,pieces:Piece[]) {
+  const name=piece.name.trim().toLowerCase();
+  const value=piece.answerDraft?.toLowerCase() ?? "";
+  const mentions=(s:string,phrase:string)=>phrase.length>=5 && (" "+s.replace(/[^\p{L}\p{N}]+/gu," ")+" ").includes(" "+phrase+" ");
+  const linked=new Set([piece.key,...(piece.affected ?? [])]);
+  const targets=pieces.filter(p=>p.key!==piece.key && !piece.skippedLinks?.includes(p.key));
+  for(const p of targets) {
+    const contradiction=p.reply?.reviewed && mentions(value,p.name.toLowerCase()) &&
+      revisionWarnings(p,value).some(w=>w.startsWith("Possible contradiction"));
+    if(contradiction || (piece.questionId && p.questionId===piece.questionId) ||
+      (/\b(?:remove|exclude|cancel|replace|disable|drop|omit)\b/.test(value) && mentions(value,p.name.trim().toLowerCase()))) linked.add(p.key);
+  }
+  // Traverse prerequisites from changed work to dependants. Visited keys stop cycles.
+  const dependencies=targets.map(p=>({p,requirements:p.evidence.flatMap(e=>e.quote.toLowerCase()
+    .split(/\b(?:depends on|requires|only after|relies on|cannot start until|is blocked by)\b/).slice(1))}));
+  for(const key of linked) {
+    const title=key===piece.key?name:pieces.find(p=>p.key===key)?.name.trim().toLowerCase();
+    if(!title) continue;
+    for(const {p,requirements} of dependencies)
+      if(!linked.has(p.key) && requirements.some(part=>mentions(part,title))) linked.add(p.key);
+  }
+  return targets.filter(p=>linked.has(p.key) && !piece.affected?.includes(p.key) &&
+    !(piece.questionId && p.questionId===piece.questionId)).map(p=>p.key);
+}
+
 export function affectedKeys(piece: Piece, pieces: Piece[]) {
-  return pieces.filter(p => p.key === piece.key || piece.affected?.includes(p.key) ||
+  const automatic=automaticLinks(piece,pieces);
+  return pieces.filter(p => p.key === piece.key || automatic.includes(p.key) || piece.affected?.includes(p.key) ||
     (piece.questionId && p.questionId === piece.questionId)).map(p => p.key);
 }
 
@@ -261,6 +313,7 @@ export function updatePieces(pieces: Piece[], key: string, patch: Partial<Piece>
     if (p.key === key) {
       const next = {...p,...patch};
       if (p.reply && (reopening || submitting)) next.history = [...(p.history ?? []),p.reply];
+      if (submitting) next.skippedLinks=undefined;
       if (reply?.reviewed) next.conflict = false;
       const previous = next.history?.findLast(version => version.reviewed);
       if (submitting && previous && previous.text !== reply.text) next.conflict = true;

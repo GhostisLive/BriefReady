@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it } from "vitest";
 import { analyse, ProviderError } from "../../src/lib/ai/groq";
@@ -39,8 +39,24 @@ it.skipIf(!holdout && process.env.TEST_GENERALISATION !== "1")("checks independe
   const hash = createHash("sha256").update(input).update(process.env.GROQ_MODEL || "openai/gpt-oss-20b");
   for (const path of ["src/lib/ai/groq.ts","src/lib/domain/brief.ts","src/lib/domain/scope-conflicts.ts",__filename])
     hash.update(readFileSync(path));
-  mkdirSync("test-results",{recursive:true});
-  const path = "test-results/generalisation-"+hash.digest("hex").slice(0,12)+".jsonl";
+  const directory=holdout?".briefready/holdout":"test-results";
+  mkdirSync(directory,{recursive:true});
+  const fingerprint=hash.digest("hex").slice(0,12);
+  const path=directory+"/generalisation-"+fingerprint+".jsonl";
+  function report(interruption?:{status:number;retryAfter:number}) {
+    if(!holdout) return;
+    type RecordRow={domain:string;checks:string[];missed:string[];elapsedMs:number;failure?:string};
+    const records:RecordRow[]=existsSync(path)?readFileSync(path,"utf8").trim().split("\n").filter(Boolean).map(line=>JSON.parse(line)):[];
+    const times=records.filter(row=>!row.failure).map(row=>row.elapsedMs).sort((a,b)=>a-b);
+    const checks=records.flatMap(row=>row.checks).length;
+    const missed=records.flatMap(row=>row.missed).length;
+    const percentile=(p:number)=>times[Math.ceil(p*times.length)-1] ?? null;
+    const summary={fingerprint,model:process.env.GROQ_MODEL || "openai/gpt-oss-20b",expected:rows.length,completed:records.length,
+      failures:records.filter(row=>row.failure).length,checks,missed,matchedFraction:checks?(checks-missed)/checks:null,
+      latencyMs:{samples:times.length,p50:percentile(.5),p95:percentile(.95)},interruption,
+      domains:records.map(({domain,missed,elapsedMs})=>({domain,missed,elapsedMs}))};
+    writeFileSync(directory+"/summary.json",JSON.stringify(summary,null,2)+"\n");
+  }
   const completed = existsSync(path) ? readFileSync(path,"utf8").trim().split("\n").filter(Boolean).length : 0;
   console.info(path, "resuming at", completed);
   for (const [index,[domain,request,labels]] of rows.entries()) {
@@ -59,16 +75,19 @@ it.skipIf(!holdout && process.env.TEST_GENERALISATION !== "1")("checks independe
           await delay(1000*(error.retryAfter || 30)+1000);
           continue;
         }
+        if(error instanceof ProviderError) report({status:error.status,retryAfter:error.retryAfter});
         if (error instanceof ProviderError || error instanceof TypeError) throw error;
         failure = error instanceof Error ? error.name : "Unknown";
         break;
       }
     }
     const missed = score(checks,draft);
-    appendFileSync(path,JSON.stringify({index,domain,checks,missed,usage,failure,draft})+"\n");
+    appendFileSync(path,JSON.stringify({index,domain,checks,missed,usage,failure,draft,elapsedMs:Date.now()-start})+"\n");
+    report();
     console.info(index+1,domain,missed,usage.tokens);
     if (index+1<rows.length) await delay(Math.max(0,usage.tokens*8-Date.now()+start));
   }
+  report();
   const results = readFileSync(path,"utf8").trim().split("\n").map(line=>JSON.parse(line));
   expect(results.length).toBe(holdout?6:100);
   console.info("missed",results.flatMap(r=>r.missed).length,"of",results.flatMap(r=>r.checks).length);

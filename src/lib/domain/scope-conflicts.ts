@@ -1,3 +1,23 @@
+// Canonicalise complete feature phrases only. Audience, phase and access qualifiers stay distinct.
+export function featureMeaning(input:string) {
+  const phrase=input.toLowerCase().trim().replace(/[.!;]$/,"")
+    .replace(/^(?:please )?(?:add|include|build|create|provide|implement|enable|support) /,"")
+    .replace(/^(?:a|an|the) /,"");
+  const aliases=[
+    ["contact form",/^(?:contact(?: us)?|enquiry|inquiry) form$/],
+    ["image gallery",/^(?:image|photo|picture) gallery$/],
+    ["product catalog",/^product catalog(?:ue)?$/],
+    ["catalog",/^catalog(?:ue)?$/],
+    ["password reset",/^(?:password (?:reset|recovery)|forgot(?:ten)? password(?: flow)?|(?:allow|let) users (?:to )?reset their passwords?)$/],
+    ["email notifications",/^(?:email (?:notifications|alerts)|(?:notify|alert) users (?:by|via) email)$/],
+    ["order tracking",/^(?:order tracking|(?:allow|let) customers (?:to )?track their orders)$/],
+    ["search bar",/^search (?:bar|box|field)$/],
+    ["newsletter signup",/^newsletter (?:sign[ -]?up|subscription)(?: form)?$/],
+  ] as const;
+  return aliases.find(([,pattern])=>pattern.test(phrase))?.[0] ??
+    (/^(?:blog|map|pricing page|newsletter)$/.test(phrase)?phrase:undefined);
+}
+
 type Directive = {
   target: string; value: string; category: "scope" | "constraint" | "timing" | "preference";
   question: string; start: number; end: number;
@@ -18,6 +38,20 @@ export function scopeConflicts(text: string) {
             value:guest ? "guest" : "login",question:"Can guests complete a ticket reservation, or must everyone sign in first?"});
         }
       }
+    }
+    const anonymous=/^(?:all )?(\w+) must (?:remain|be|stay) anonymous$/.exec(clause);
+    const named=/^(?:authors|users|applicants|customers) must (?:include|provide) their full name (?:on|with|for) every (\w+)$/.exec(clause);
+    if(anonymous || named) {
+      const subject=anonymous?.[1].replace(/s$/,"") ?? named![1];
+      directives.push({...span,category:"scope",target:"identity:"+subject,value:named?"named":"anonymous",
+        question:"Should each "+subject+" be anonymous or include a full name?"});
+    }
+    const publicAccess=/^(?:the )?([a-z -]+?) (?:is public|is open to everyone|must be accessible to everyone)$/.exec(clause);
+    const restricted=/^only (?:staff|members|admins|registered users) (?:may|can) (?:access|view|use) (?:the )?([a-z -]+)$/.exec(clause);
+    if(publicAccess || restricted) {
+      const subject=(publicAccess ?? restricted)![1];
+      directives.push({...span,category:"scope",target:"audience:"+subject,value:restricted?"restricted":"public",
+        question:"Who is allowed to access the "+subject+"?"});
     }
     const free=/^(?:every|each) ([a-z -]+?) (?:is free(?: of charge)?|ships at no cost)$/.exec(clause);
     const paid=/^(?:charge a fee for (?:each|every)|a (?:shipping )?fee applies to (?:each|every)) ([a-z -]+)$/.exec(clause);
@@ -43,7 +77,7 @@ export function scopeConflicts(text: string) {
     const price = /^((?:[a-z]+ )?(?:budget|price))(?::| is)?\s*([₹$€£]?)\s*(\d[\d,]*)$/.exec(clause);
     const color = /^use (red|orange|yellow|green|blue|purple|pink|black|white|grey|gray|brown) only$/.exec(clause);
     if (feature) {
-      directives.push({...span, category:"scope", target:"feature:"+feature[2],
+      directives.push({...span, category:"scope", target:"feature:"+(featureMeaning(feature[2]) ?? feature[2]),
         value:/^(add|include|enable)$/.test(feature[1]) ? "include" : "exclude",
         question:"Should the project include " + feature[2] + "?"});
     } else if (price) {

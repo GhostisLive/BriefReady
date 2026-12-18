@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
+import { automaticLinks, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
 
 function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
   const spans = [...piece.evidence].sort((a,b) => a.start-b.start);
@@ -55,6 +55,8 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
   const links = affectedKeys(piece,pieces);
   const value = piece.answerDraft ?? "";
   const suggestions=suggestAffected(value,pieces,links);
+  const automatic=automaticLinks(piece,pieces);
+  const warnings=revisionWarnings(piece,value);
   const [ack, setAck] = useState(false);
   const pending = reply && /\b(?:undecided|not sure|not decided|haven[’']t decided|tbd|to be confirmed|don[’']t know)\b/i.test(reply.text);
   const conflict = piece.conflict || (reply && (piece.evidence.some(e => /\b(no|not|only|must|never|without|exclude|omit|disable|add|include|enable)\b|\d/i.test(e.quote)) || !!piece.deliverable || !!fork ||
@@ -150,10 +152,11 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       {reply && <div className="revisionPair" aria-label="Compare replies" role="group">
         <div><b>Current reply</b><p>{reply.text}</p></div>
         <div><b>Proposed reply</b><p>{value.trim() || "Enter the revised wording below."}</p></div>
-        <button type="button" className="link" onClick={()=>update(key,{answerDraft:undefined,affected:reply.affectedFindingIds?.filter(id=>id!==key)})}>Cancel revision</button></div>}
+        <button type="button" className="link" onClick={()=>update(key,{answerDraft:undefined,skippedLinks:undefined,affected:reply.affectedFindingIds?.filter(id=>id!==key)})}>Cancel revision</button></div>}
       <label className="replyLabel" htmlFor="client-answer">Client answer</label>
       <p id="reply-guide" className="replyGuide">Step 1 of 2 · Paste the client’s exact words. You’ll review them before adding them to the brief.</p>
       <textarea id="client-answer" className="answer" aria-label="Client answer" aria-describedby="reply-guide" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
+      {warnings.map(warning=><p role="status" className="evidence" key={warning}>{warning}</p>)}
       {suggestions.length>0 && <section className="evidence" aria-label="Suggested decisions">
         <h3>May also be affected</h3>
         <p>Link a decision to reopen it for review when you apply this reply.</p>
@@ -168,7 +171,9 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
         {pieces.filter(p=>p.key !== key).map(p=><label key={p.key} style={{display:"block"}}>
           <input type="checkbox" disabled={!!piece.questionId && piece.questionId===p.questionId} checked={links.includes(p.key)} onChange={e=>{
             const ids=piece.affected ?? [];
-            update(key,{affected:e.target.checked ? [...ids,p.key] : ids.filter(id=>id!==p.key)});
+            const skipped=piece.skippedLinks ?? [];
+            update(key,{affected:e.target.checked ? [...ids,p.key] : ids.filter(id=>id!==p.key),
+              skippedLinks:e.target.checked ? skipped.filter(id=>id!==p.key) : [...skipped,p.key]});
           }}/> {p.name}
         </label>)}
       </details>}
@@ -176,6 +181,8 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
         <h3>Decisions to review ({links.length})</h3>
         {pieces.filter(p=>links.includes(p.key)).map(p=><p key={p.key}>
           <b>{p.name}</b> · {p.key===key ? "Awaiting approval" : "Reopens for separate review"}
+          {automatic.includes(p.key) && " · Automatically linked. Uncheck above to exclude."}
+          {p.key!==key && p.reply?.reviewed && revisionWarnings(p,value).map(w=><span key={w}> · {w}</span>)}
           {p.reviewed && " · Removed from checklist"}
           {p.key !== key && <><br/>{p.reply?.text || p.statement || p.why}</>}
         </p>)}

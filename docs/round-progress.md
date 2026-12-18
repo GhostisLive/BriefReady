@@ -1,5 +1,13 @@
 # BriefReady round progress
 
+## Extraction and reply safety update
+
+The latest targeted suite passed 194 tests across five files. The account checks cover cross-origin submissions, writes for another owner and replay of signed-out sessions in the local database. Cloud authentication still requires separate validation.
+
+A small allowlist of plain feature lists can be processed without a provider call. Matching concurrent submissions now consume one inference slot. Other requests still use model extraction and evidence checks. The new exclusion, duplicate, date, budget and reply-change rules are conservative text patterns and can miss paraphrases. Automatic links are visible and removable before applying the reply. Reviewers should check timing, scope and linked work before accepting changes.
+
+The [partial six-request holdout](../fixtures/requests/holdout-results.partial.json) recorded 6 matched checks from the first 2 requests. Groq returned 429 before the third completed. The two observed durations were 1,390 and 1,431 ms. The extraction code changed after this snapshot to handle background information. No overall accuracy or speedup can be inferred. The separate 100-request evaluation remains paused.
+
 ## Backend verification · 18 December 2026
 
 | Check | Result |
@@ -11,7 +19,7 @@
 | Live synthetic smoke request | HTTP 429 in 1,586.9 ms with a retry delay of 864 seconds |
 | Supabase | Two-owner SQL isolation, idempotent saves and stale-save rejection passed. Authenticated app test requires a confirmed test account. |
 
-The smoke test measures a rate-limit response. Successful live extraction latency and accuracy for this build remain unmeasured. The API reports Server-Timing per request and logs rolling p50 and p95 for the latest 100 calls per response status per instance. Concurrent identical requests share one inference and consume individual submission slots. The provider cooldown uses Retry-After seconds or a date and defaults to 30 seconds.
+The smoke test measures a rate-limit response. Successful live extraction latency and accuracy for this build remain unmeasured. The API reports Server-Timing per request and logs rolling p50 and p95 for the latest 100 calls per response status per instance. At this earlier checkpoint concurrent identical requests shared one inference and consumed individual submission slots. The provider cooldown uses Retry-After seconds or a date and defaults to 30 seconds.
 
 The new conflict and workflow tests use simulated provider responses. Rules cover matching fee, prerequisite and mandatory versus prohibited clauses, plus selected staff versus automatic workflows. Suggested decision links use shared terms and a short synonym list. Review remains necessary. A service failure during the second pass leaves first-pass confirmations unresolved.
 

@@ -24,5 +24,7 @@ pnpm-workspace.yaml
 docs/*
 !docs/round-progress.md
 !docs/cloud-release.md
+!docs/architecture.md
+!docs/technical-evaluation.md
 .briefready/
 backend.md

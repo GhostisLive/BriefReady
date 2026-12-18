@@ -4,13 +4,21 @@ Use Node 24 and npm ci. Apply supabase/migrations/20261218061912_briefready_hist
 
 Set NEXT_PUBLIC_BRIEFREADY_SUPABASE=1, NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY before building and at runtime. Keep GROQ_API_KEY and SUPABASE_SECRET_KEY in server-only hosting secrets. The latter enables account deletion. Never put a secret key in browser code. Leave BRIEFREADY_TEST_DB unset. Use a dedicated auth project because account deletion removes the auth identity.
 
-Cloud sign-in uses email. Username is assigned on first sign-in. A collision uses the account UUID without hyphens. Set the Supabase site URL to the deployed origin, enable email confirmation, configure SMTP, and put {{ .Token }} in the reset email template for code entry. Set an eight-character minimum in Auth too. Verify confirmation, password reset and sign-out with a controlled mailbox before launch.
+Cloud sign-in uses email. Username is assigned on first sign-in. A collision uses the account UUID without hyphens. Set the Supabase site URL to the deployed origin, enable email confirmation, configure SMTP, and follow the recovery setup below. Set an eight-character minimum in Auth too. Verify confirmation, password reset and sign-out with a controlled mailbox before launch.
 
 Run npm run typecheck, npm run lint, npm test, npm run build and npm run test:e2e. Browser tests use isolated local storage. On the hosted build, check two separate browser profiles, sign in, save a request and two revisions, reload, verify isolation and check deletion with a disposable account. Use the pilot protocol with real participants.
 
 For the six new synthetic requests run TEST_HOLDOUT=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/generalisation.test.ts. Keep benchmark output before running Playwright, which cleans test-results. Score these separately from the frozen 100.
 
 Local SQLite data stays in .briefready/history.sqlite. Rebuild with NEXT_PUBLIC_BRIEFREADY_SUPABASE=0 on the original machine to access local accounts. Switching does not migrate or merge data. Do not use SQLite on ephemeral hosts.
+
+## Password recovery
+
+Set `BRIEFREADY_SITE_URL` to the trusted app origin. In Supabase Authentication → URL Configuration, allow that exact origin followed by `/auth/recover`. For the default local server use `http://127.0.0.1:3000/auth/recover`. Keep localhost and 127.0.0.1 consistent within a test. Configure production separately. Do not use a wildcard redirect.
+
+Use the normal Supabase recovery link with `{{ .ConfirmationURL }}`. Open the email in the same browser that requested it, so the verifier cookie is available. For code entry use a template containing `{{ .Token }}` instead. Use a single method for each request. The form requires at least eight characters. After a successful update, sign in again. A request for global sign-out ends refresh sessions. Existing access tokens may remain valid until expiry.
+
+Run `node --env-file=.env.local tests/cloud-access.mjs` to check public access without reading user data. Enable leaked-password protection in Auth settings if supported by the project plan. With a dedicated mailbox, check that a valid link changes the password, an already used link fails, a wrong browser fails, the old password fails and the new one works. Keep credentials in the ignored environment file.
 
 ## Live history check
 

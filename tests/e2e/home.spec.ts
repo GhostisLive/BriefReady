@@ -170,3 +170,25 @@ test("a guest can draft through a provider cooldown without account writes",asyn
   await expect(page.locator("#brief")).toHaveValue(/Allocate lockers/);
   expect(writes).toEqual([]);
 });
+
+test("guest recovery is opt-in, restores edited work and can be cleared",async({page})=>{
+  await page.route("**/api/analyse",route=>route.fulfill({status:503,json:{error:"Unavailable"}}));
+  await page.goto("/");
+  const remember=page.getByLabel("Keep draft after refresh");
+  await expect(remember).not.toBeChecked();
+  await page.locator("#request").fill("Build a directory.");
+  await remember.check();
+  await page.getByText("Find the missing pieces").click();
+  await page.getByText("Draft manually").click();
+  await page.locator("#brief").fill("Edited guest brief");
+  await page.reload();
+  await page.getByText("Restore guest draft").click();
+  await expect(page.locator("#brief")).toHaveValue("Edited guest brief");
+  await page.getByRole("button",{name:"Request",exact:true}).click();
+  await expect(page.locator("#request")).toHaveValue("Build a directory.");
+  await remember.uncheck();
+  await page.reload();
+  await expect(remember).not.toBeChecked();
+  await expect(page.getByText("Restore guest draft")).toHaveCount(0);
+  await expect(page.locator("#request")).toHaveValue("");
+});
