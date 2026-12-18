@@ -28,6 +28,13 @@ test("20 decisions recalculate priority, linked blockers and revision history",a
   await page.locator(".piece").filter({hasText:"Item 7"}).click();
   const answer=page.getByLabel("Client answer",{exact:true});
   await answer.fill("Use a weekly schedule.");
+  await page.getByText("Does this reply affect other decisions?").click();
+  const linkedItem = page.getByRole("checkbox",{name:"Item 2",exact:true});
+  await linkedItem.check();
+  await expect(page.getByLabel("Impact preview")).toHaveText("Also review Item 2.");
+  await linkedItem.uncheck();
+  await expect(page.getByLabel("Impact preview")).toHaveCount(0);
+  await page.getByText("Does this reply affect other decisions?").click();
   await page.getByText("Review client answer").click();
   await page.getByText("Accept reviewed reply").click();
   await count(17);
@@ -52,13 +59,19 @@ test("20 decisions recalculate priority, linked blockers and revision history",a
   await expect(catalog).toBeChecked();
   await expect(page.getByText(/Possible contradiction with the accepted reply/).first()).toBeVisible();
   await catalog.uncheck();
-  await expect(page.getByLabel("Impact preview")).not.toContainText("Removed from checklist");
+  await expect(page.getByLabel("Impact preview")).not.toContainText("will leave the checklist");
   await catalog.check();
-  await expect(page.getByLabel("Impact preview")).toContainText("Removed from checklist");
+  await expect(page.getByLabel("Impact preview")).toContainText("from 17 to 19");
+  await expect(page.getByLabel("Impact preview")).toContainText("will leave the checklist");
   await count(17);
   await page.getByText("Review client answer").click();
   await count(19);
   await expect(page.getByLabel("Reply history")).toContainText("Use a weekly schedule.");
+  const linked=page.getByRole("navigation",{name:"Linked decisions"});
+  await linked.getByRole("button",{name:/Catalog/}).press("Enter");
+  await expect(page.locator("#inspector")).toHaveAccessibleName("Catalog");
+  await linked.getByRole("button",{name:/Item 7/}).press("Enter");
+  await expect(page.locator("#inspector")).toHaveAccessibleName("Item 7");
   await expect(page.getByText("Accept reviewed reply")).toBeDisabled();
   await page.getByText("Open project brief").click();
   await expect(page.getByText("Copy checklist")).toBeDisabled();
@@ -69,6 +82,8 @@ test("20 decisions recalculate priority, linked blockers and revision history",a
   await page.getByText("Edit client questions").click();
   await expect(first).toHaveValue(/Catalog/);
   await page.locator(".piece").filter({has:page.getByText("Catalog",{exact:true})}).click();
+  await expect(page.locator("#inspector .scopeNotice")).toContainText("Removed from checklist");
+  await expect(page.locator("#inspector .revisionPair:visible")).toContainText("Remove the catalog");
   await answer.fill("Publish a revised catalog.");
   await page.getByText("Review client answer").click();
   await page.getByRole("checkbox",{name:/I checked/}).check();
@@ -78,4 +93,22 @@ test("20 decisions recalculate priority, linked blockers and revision history",a
   await expect(page.getByText("Copy checklist")).toBeDisabled();
   await page.getByRole("checkbox",{name:/Publish a revised catalog/}).check();
   await expect(page.locator(".listPreview li")).toHaveText("Publish a revised catalog.");
+});
+
+test("benchmark distinguishes evidence misses, unsupported work and interrupted runs",async ({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Extraction results"}).click();
+  const panel=page.getByRole("dialog",{name:"Extraction results"});
+  await expect(panel).toContainText("250/250");
+  await panel.getByRole("button",{name:"Omitted 10"}).click();
+  await expect(panel.locator("article")).toHaveCount(10);
+  await expect(panel.locator("article mark").first()).toHaveText("Keep it modern");
+  await panel.getByRole("button",{name:"Unsupported 0"}).click();
+  await expect(panel).toContainText("No unsupported confirmed deliverables");
+  await panel.getByText(/Independent test/).click();
+  await expect(panel.getByText(/HTTP 429/)).toBeVisible();
+  expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
 });

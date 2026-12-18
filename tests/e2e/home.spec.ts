@@ -69,8 +69,8 @@ test("review navigation, combined export, print and reset", async ({page,context
   await page.emulateMedia({media:"print"});
   await expect(page.getByRole("article")).toBeVisible();
   await page.emulateMedia({media:"screen"});
-  page.once("dialog", dialog => dialog.accept());
   await page.getByText("Start new project").click();
+  await page.locator("dialog.confirmation").getByRole("button",{name:"Discard and start new"}).click();
   await expect(page.locator("#request")).toHaveValue("");
   await expect(page.getByRole("button",{name:"Review",exact:true})).toBeDisabled();
 });
@@ -94,7 +94,7 @@ test("offline clinic review preserves edits, evidence and preview on a narrow ph
   await page.goto("/");
   await page.getByLabel("Offline example").selectOption("Clinic website");
   await page.getByRole("button",{name:/Find the missing/}).click();
-  await page.getByRole("button",{name:/Compare meanings/}).click();
+  await page.getByRole("button",{name:/^Compare meanings/}).click();
   await expect(page.getByRole("radio")).toHaveCount(4);
   await page.getByLabel("Client answer").fill("Please call first.");
   await page.getByText("Edit explanation").click();

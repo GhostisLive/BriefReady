@@ -1,12 +1,17 @@
 import { useRef, useState } from "react";
+import { useConfirmation } from "./Confirmation";
 import { z } from "zod";
 
 type Profile = {name:string|null;email?:string;verified?:boolean};
 
+export class AccountError extends Error {
+  constructor(message:string, readonly status:number) { super(message); }
+}
+
 export async function accountAction(data:object) {
-  const response = await fetch("/api/account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  const response = await fetch("/api/account",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),body:JSON.stringify(data)});
+  const result = await response.json().catch(()=>null);
+  if (!response.ok || !result) throw new AccountError(result?.error || "Account service unavailable. Please retry.", response.status);
   return result;
 }
 
@@ -33,9 +38,10 @@ function PasswordField({mode,cloud=false,error}:{cloud?:boolean;mode:"login"|"re
   </div>;
 }
 
-export default function Account({name,setName,busy,cloud}:{cloud:boolean;
+export default function Account({name,setName,busy,cloud,unsaved,onExit}:{onExit:()=>void;cloud:boolean;unsaved:boolean;
   name:string|null;setName:(name:string|null)=>void;busy:boolean;
 }) {
+  const { ask, confirmation } = useConfirmation();
   const modal = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const profile = useRef<HTMLButtonElement>(null);
@@ -106,9 +112,9 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
           const fields = new FormData(event.currentTarget);
           void run(async()=>{
             if (panel==="Delete account") {
-              if (!confirm("Permanently delete your account, requests and all project versions?")) return;
+              if (!await ask({title:"Delete your account?", message:"This permanently deletes your account, saved requests and every project version. You can’t undo this.", action:"Delete permanently", destructive:true})) return;
               await accountAction({action:"remove",name,password:fields.get("password")});
-              window.location.replace("/");
+              onExit();
               return;
             }
             const purpose = name ? "verify" : "reset";
@@ -237,8 +243,9 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
           modal.current?.showModal();
         })}>Account settings</button>
         <button disabled={waiting} onClick={()=>void run(async()=>{
+          if (unsaved && !await ask({title:"Sign out with unsaved changes?", message:"Signing out will discard unsaved work in this tab. Cancel to save your changes first.", action:"Discard and sign out", destructive:true})) return;
           await accountAction({action:"logout"});
-          window.location.replace("/");
+          onExit();
         })}>Sign out</button>
         {message && <p role="alert">{message}</p>}
       </div>
@@ -246,6 +253,7 @@ export default function Account({name,setName,busy,cloud}:{cloud:boolean;
       switchForm("login");
       modal.current?.showModal();
     }}>Sign in</button>}
+    {confirmation}
     <dialog ref={modal} className={name ? "accountPanel settingsPanel" : "accountPanel authPanel"} aria-labelledby="accountTitle" onClose={()=>{
       if (!name) setAuthSession(current=>current+1);
       setMessage("");

@@ -49,3 +49,22 @@ Ask after each session
 | Notes for P3 | | | | | |
 | Notes for P4 | | | | | |
 | Notes for P5 | | | | | |
+
+## Follow-up checks after the timed task
+
+Use five people who have never used BriefReady. Keep this exercise separate from the timed comparison. Record the first unassisted attempt before offering hints.
+
+1. Ask the participant to choose a possible booking workflow before giving the client reply. Ask what will appear in the brief. Record whether they understand that a tentative choice stays out.
+2. Give the assigned reply. Ask them to include it and explain whether they can estimate yet. Record which blocker they identify and whether they confuse coverage with readiness.
+3. Have them edit the brief, reopen a decision and try to export. Ask which version they expect to export. Check whether they can cancel and recover their own wording.
+4. Ask them to find the source of a requirement in a long request and return from a linked decision. Record missed controls, unexpected jumps and any need for coaching.
+
+On at least one iPhone in Safari and one Android phone in Chrome, repeat the reply task with the keyboard open. Tap the last line of a multiline answer, rotate, scroll, dismiss the keyboard and continue. Check that the caret remains visible, text survives, one tap submits once and the progress bar returns. Test VoiceOver or TalkBack separately. Confirm that focus enters the selected decision, follows the reply status, and returns after closing an export warning.
+
+| Check | Device, browser and assistive technology | Observations and result |
+| --- | --- | --- |
+| iPhone touch and keyboard | Pending | Unmeasured |
+| Android touch and keyboard | Pending | Unmeasured |
+| Native screen reader | Pending | Unmeasured |
+
+Treat any loss of work, blocked completion or unintended export as a release blocker. If two participants misread the same control, record the exact wording, revise it and retest with a new participant. Keep these observations separate from automated browser results.

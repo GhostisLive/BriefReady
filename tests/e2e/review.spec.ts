@@ -20,14 +20,14 @@ test("a time-only reply stays in the brief and out of deliverables", async ({pag
 test("short mobile review returns keyboard focus to the originating decision", async ({page}) => {
   await page.setViewportSize({width:375,height:420});
   await page.goto("/?demo=1");
-  const budget = page.getByRole("button",{name:/06 \/.*Budget/});
+  const budget = page.locator(".board").getByRole("button",{name:/Budget/});
   await budget.press("Enter");
   const inspector = page.getByRole("complementary",{name:"Budget"});
   await expect(inspector).toBeFocused();
   await expect(inspector.locator("mark")).toHaveCount(0);
   await page.getByRole("button",{name:"Back to decision"}).press("Enter");
   await expect(budget).toBeFocused();
-  const deadline = page.getByRole("button",{name:/04 \/.*Deadline/});
+  const deadline = page.locator(".board").getByRole("button",{name:/Deadline/});
   await deadline.press("Space");
   await expect(page.getByRole("complementary",{name:"Deadline"})).toBeFocused();
   await expect(page.locator("#inspector mark")).toHaveText("soon");
@@ -102,16 +102,16 @@ test("demo answers preserve source evidence, update exports and reopen on mobile
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
   await page.setViewportSize({width:390,height:844});
   await page.goto("/?demo=1");
-  const deadline = page.getByRole("button",{name:/04 \/.*Deadline/});
+  const deadline = page.locator(".board").getByRole("button",{name:/Deadline/});
   await expect(deadline).toHaveAttribute("aria-pressed","true");
   await expect(page.locator("mark")).toHaveText("soon");
-  await page.getByRole("button",{name:/06 \/.*Budget/}).click();
+  await page.locator(".board").getByRole("button",{name:/Budget/}).click();
   await expect(page.locator("mark")).toHaveCount(0);
   await deadline.click();
   await page.getByLabel("Client answer").fill("March 12");
   await page.getByRole("button",{name:"Review client answer"}).click();
   await page.getByRole("button",{name:"Accept reviewed reply"}).click();
-  await expect(deadline).toContainText("CLIENT ANSWER");
+  await expect(deadline).toContainText("Client answer");
   await expect(page.locator("footer")).toContainText("4 OPEN DECISIONS");
   await page.getByRole("button",{name:"Copy open questions"}).click();
   const copied = await page.evaluate(()=>navigator.clipboard.readText());
@@ -128,23 +128,24 @@ test("demo answers preserve source evidence, update exports and reopen on mobile
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("button",{name:"Brief",exact:true}).click();
   await expect(brief).toHaveValue("Edited brief");
-  page.once("dialog",dialog=>dialog.dismiss());
   await page.getByRole("button",{name:"Rebuild from review"}).click();
+  await page.locator("dialog.confirmation").getByRole("button",{name:"Cancel"}).click();
   await expect(brief).toHaveValue("Edited brief");
-  page.once("dialog",dialog=>dialog.accept());
   await page.getByRole("button",{name:"Rebuild from review"}).click();
+  await page.locator("dialog.confirmation").getByRole("button",{name:"Rebuild brief"}).click();
   await expect(brief).toHaveValue(/Deadline — To be confirmed/);
 });
 
-test("desktop assembly matches the approved geometry and selection states", async ({page}) => {
+test("review pairs evidence with a two-column decision board", async ({page}) => {
   await page.setViewportSize({width:1280,height:1024});
   await page.goto("/?demo=1");
   const board = page.locator(".board");
   const inspector = page.locator(".side");
-  const boardBox = (await board.boundingBox())!;
+  const boardBox = (await page.locator("#decision-board").boundingBox())!;
   const inspectorBox = (await inspector.boundingBox())!;
   expect(inspectorBox.x - boardBox.x - boardBox.width).toBeCloseTo(18, 1);
   expect(boardBox.width / inspectorBox.width).toBeCloseTo(1, 2);
+  await expect(board.locator(".piece").first()).toContainText("new website for our bakery");
   await expect(board.locator(".piece")).toHaveCount(8);
   await expect(board.locator(".selected")).toHaveCSS("background-color","rgb(246, 214, 108)");
   const widths = await board.locator(".piece").evaluateAll(cards => cards.map(card => card.clientWidth));
@@ -175,6 +176,9 @@ test("live intake renders the validated response for its own request", async ({p
   await expect(page.locator(".fullRequest .quote")).toBeHidden();
   await page.getByText("Read full request").click();
   await expect(page.locator(".fullRequest .quote")).toContainText(request);
+  await page.getByRole("button",{name:"Jump to quote 1"}).press("Enter");
+  await expect(page.locator(".fullRequest mark")).toBeFocused();
+  await expect(page.locator(".fullRequest mark")).toBeInViewport();
   await expect(page.getByRole("button",{name:"Copy open questions"})).toBeDisabled();
   await page.getByRole("button",{name:"Open project brief"}).click();
   await expect(page.getByRole("textbox",{name:"PROVIDE A MAP",exact:true})).toHaveValue(/Venue map/);
@@ -218,7 +222,7 @@ test("fork choices stay private and contradictory replies need review", async ({
 
 test("editing a confirmed finding preserves evidence and removes checklist eligibility", async ({page}) => {
   await page.goto("/?demo=1");
-  await page.locator(".piece").first().click();
+  await page.locator(".piece").filter({hasText:"Bakery website"}).click();
   await page.getByText("Edit explanation").click();
   await page.getByLabel("Finding wording").fill("New shop");
   await page.getByText("Save as unresolved").click();
@@ -245,7 +249,7 @@ test("a partial reply reopens only linked decisions", async ({page})=>{
   await page.locator(".piece").filter({hasText:"Clinic website"}).first().click();
   await expect(page.getByText("Related client reply")).toBeVisible();
   await expect(page.locator("#inspector")).toContainText("Remove the contact form.");
-  await expect(page.locator(".piece").filter({hasText:"Launch date"})).toContainText("MISSING");
+  await expect(page.locator(".piece").filter({hasText:"Launch date"})).toContainText("Missing");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 

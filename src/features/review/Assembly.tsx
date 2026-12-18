@@ -2,21 +2,31 @@
 
 import { diffWordsWithSpace } from "diff";
 import { Fragment, useState } from "react";
-import { recordChange, automaticLinks, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
+import { decisionProgress, updatePieces, recordChange, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
 
 function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
   const spans = [...piece.evidence].sort((a,b) => a.start-b.start);
   const fragments = spans.map((span,index) => {
     const before = project.source.slice(index ? spans[index-1].end : 0, span.start);
 
-    return <Fragment key={span.start}>{before}<mark className="active">{span.quote}</mark></Fragment>;
+    return <Fragment key={span.start}>{before}<mark tabIndex={-1} className="active">{span.quote}</mark></Fragment>;
   });
   const full = <p className="quote">“{fragments}{project.source.slice(spans.at(-1)?.end ?? 0)}”</p>;
-  if (project.source.length <= 360) return full;
+  if (project.source.length <= 360) return <>
+    {full}
+    {!spans.length && <p className="hint">No matching wording found.</p>}
+  </>;
   return <>
     {spans.length ? <p className="quote excerpt">{spans.map(span =>
-      <mark className="active" key={span.start}>{span.quote}</mark>)}</p> : <p className="hint">No matching quote in the request.</p>}
-    <details className="fullRequest" key={piece.key}><summary>Read full request</summary>{full}</details>
+      <mark className="active" key={span.start}>{span.quote}</mark>)}</p> : <p className="hint">The request doesn’t specify this detail.</p>}
+    <details className="fullRequest" key={piece.key}><summary>Read full request</summary>
+      {spans.length>0 && <div className="quoteLinks">{spans.map((span,i)=>
+        <button className="outline" key={span.start} onClick={event=>{
+          const mark=event.currentTarget.closest("details")?.querySelectorAll("mark")[i];
+          mark?.focus({preventScroll:true});
+          mark?.scrollIntoView({block:"center"});
+        }}>Jump to quote {i+1}</button>)}</div>}
+      {full}</details>
   </>;
 }
 
@@ -34,7 +44,7 @@ function impactChecks(wording: string) {
   return ["Identify who or what this workflow depends on.", "Agree on a success case and a failure case to test."];
 }
 
-function ForkQuestion({text}: {text: string}) {
+function ClientQuestion({text}: {text: string}) {
   const [result, setResult] = useState<"ready" | "copied" | "manual">("ready");
   async function copyQuestion() {
     try {
@@ -46,18 +56,18 @@ function ForkQuestion({text}: {text: string}) {
   }
   return <div className="questionTitle">
     <h2>{text}</h2>
-    <button type="button" className="link" onClick={copyQuestion}>Copy question</button>
+    <button type="button" className="outline copyDecision" onClick={copyQuestion}><svg aria-hidden="true" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M4 13H3V3h10v1"/></svg>Copy question</button>
     <span role="status">{result === "copied" ? "Question copied." : result === "manual" ? "Select the question above to copy manually." : ""}</span>
   </div>;
 }
 
-function ReplyChanges({before,after}:{before:string;after:string}) {
+function ReplyChanges({before,after,historical=false}:{before:string;after:string;historical?:boolean}) {
   const changes = after.trim() ? diffWordsWithSpace(before,after,{maxEditLength:400}) : [];
   return <>
-    <div><b>Current reply</b><p>{changes?.length ? changes.map((part,i) =>
+    <div><b>{historical ? "Previous wording" : "Current reply"}</b><p>{changes?.length ? changes.map((part,i) =>
       part.removed ? <del key={i}>{part.value}</del> : part.added ? null : part.value
     ) : before}</p></div>
-    <div><b>Proposed reply</b><p>{changes?.length ? changes.map((part,i) =>
+    <div><b>{historical ? "Updated wording" : "Proposed reply"}</b><p>{changes?.length ? changes.map((part,i) =>
       part.added ? <ins key={i}>{part.value}</ins> : part.removed ? null : part.value
     ) : after.trim() || "Enter the revised wording below."}</p></div>
   </>;
@@ -68,13 +78,23 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
   const links = affectedKeys(piece,pieces);
   const value = piece.answerDraft ?? "";
   const suggestions=suggestAffected(value,pieces,links);
-  const automatic=automaticLinks(piece,pieces);
+  const related = pieces.filter(p=>p.key!==key && links.includes(p.key));
   const warnings=revisionWarnings(piece,value);
   const [ack, setAck] = useState(false);
   const pending = reply && /\b(?:undecided|pending approval|awaiting access|waiting for approval|not yet available|not sure|not decided|haven[’']t decided|tbd|to be confirmed|don[’']t know)\b/i.test(reply.text);
   const conflict = piece.conflict || (reply && (piece.evidence.some(e => /\b(no|not|only|must|never|without|exclude|omit|disable|add|include|enable)\b|\d/i.test(e.quote)) || !!piece.deliverable || !!fork ||
     /\b(no|never|instead|exclude|omit|without|cancel|remove|not)\b/i.test(reply.text)));
   const question = piece.question || "What should change about " + piece.name + "?";
+  const proposal:Partial<Piece> = {
+    answerDraft:undefined, type:piece.type==="confirmed" ? "unclear" : piece.type,
+    reviewed:false, question,
+    reply:{question,questionId:piece.questionId ?? key,affectedFindingIds:links,text:value,reviewed:false}
+  };
+  const otherChecks = related.filter(p=>!p.reply?.reviewed && !p.reviewed);
+  const showImpact = !!value.trim() && (related.length>0 || reply?.reviewed || piece.reviewed);
+  const blockersBefore = showImpact ? decisionProgress(pieces).blockers : 0;
+  const blockersAfter = showImpact ? decisionProgress(updatePieces(pieces,key,proposal)).blockers : 0;
+  const latest = piece.versions?.at(-1);
   const choice = piece.selection;
   const alternative = choice === "A" || choice === "B";
   const meaning = choice === "A" ? fork?.first : choice === "B" ? fork?.second : undefined;
@@ -97,16 +117,10 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
         <button className="outline">Save as unresolved</button>
       </form>
     </details>
+
     {fork && !reply && <fieldset className="fork">
-      <legend>Scope Fork · Compare possible meanings</legend>
-      <p className="hint">Your choice is private. Only a reviewed client reply enters the brief.</p>
-      <details>
-        <summary>Compare dependencies before choosing</summary>
-        {[fork.first,fork.second].map((title,index)=><div key={index}>
-          <strong>{title}</strong>
-          <ul>{impactChecks(title+" "+(index ? fork.secondImplication : fork.firstImplication)).map(item=><li key={item}>{item}</li>)}</ul>
-        </div>)}
-      </details>
+      <legend>Which meaning seems likely?</legend>
+      <p className="replyGuide">Optional. Only the client’s reviewed words enter the brief.</p>
       <div className="options">{[
         {option:"A", title:fork.first, detail:fork.firstImplication},
         {option:"B", title:fork.second, detail:fork.secondImplication},
@@ -115,10 +129,10 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
         <div key={option} className="forkOption">
           <label>
             <input type="radio" name="fork" checked={choice === option} onChange={() => update(key,{selection:option})}/>
-            <span><b>{option}{title && " · " + title}</b>{detail && <span>{detail}</span>}</span>
+            <span><b>{option}{title && " · " + title}</b>{choice===option && detail && <span>{detail}</span>}</span>
           </label>
           {choice === option && option !== "Not decided" && <>
-            <small>Tentative</small>
+            <small role="status"><b>Tentative</b> · Only accepted replies enter the brief.</small>
             {meaning && <details>
               <summary>Scope impact</summary>
               <ul>{impactChecks(meaning + " " + (implication ?? "")).map(check => <li key={check}>{check}</li>)}</ul>
@@ -128,9 +142,14 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
     </fieldset>}
     {!!piece.versions?.length && <details>
       <summary>Requirement history ({piece.versions.length})</summary>
-      {piece.versions.map((v,i)=><p key={i}><b>{i+1} · {v.change}</b>
-        {v.previous && v.previous!==v.wording && <><br/>Previous · {v.previous}</>}
-        <br/>{v.wording}</p>)}
+      <ol className="requirementTimeline">{piece.versions.map((v,i)=><li key={i}>
+        <span className="changeFlag" data-change={v.change}>{v.change}</span> Version {i+1}
+        {v.previous && v.previous!==v.wording ? <div className="revisionPair">
+          <ReplyChanges before={v.previous} after={v.wording} historical/>
+        </div> : <p>{v.wording}</p>}
+        {v.approvalLost && <b>Approval withdrawn. </b>}
+        {v.checklistRemoved && <b>Removed from checklist.</b>}
+      </li>)}</ol>
     </details>}
     {!!piece.history?.length && <section aria-label="Reply history">
       <h3>Earlier replies</h3>
@@ -139,15 +158,22 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       </p>)}
     </section>}
     {piece.relatedHistory?.map((old,i) => <p key={i}>Earlier linked reply · {old.question}<br/>{old.text}</p>)}
-    {piece.revision && <p className="evidence"><b>Related client reply</b><br/>{piece.revision.question}<br/>{piece.revision.text}</p>}
+    {latest && (latest.change==="Reopened" || latest.approvalLost || latest.checklistRemoved) &&
+      <div className="scopeNotice" role="status"><b>Reopened · {piece.name}</b>
+        {latest.approvalLost && <p>Previous approval withdrawn. Confirm the revised work.</p>}
+        {latest.checklistRemoved && <p>Removed from checklist. Review and select again to include it.</p>}
+      </div>}
+    {piece.revision && piece.conflict && <div className="revisionPair">
+      <div><b>Affected requirement · {piece.name}</b><p>{latest?.previous || piece.statement || piece.name}</p></div>
+      <div><b>Related client reply</b><p>{piece.revision.text}</p></div>
+    </div>}
     {piece.conflict && !reply && <strong role="alert">Conflicting request evidence. Check the highlighted wording before recording a reply.</strong>}
     {reply && piece.answerDraft === undefined ? <div className={reply.reviewed ? "evidence accepted" : "evidence"}>
       <h3 role="status">{reply.reviewed ? "Reviewed client reply" : "Review evidence"}</h3>
       <p className="replyGuide">{reply.reviewed
         ? "Accepted for the brief. Reopen it if the client changes their answer."
-        : "Step 2 of 2 · Check the reply against the request. Accept it only if it resolves this decision."}</p>
+        : "Step 2 of 2 · Does this reply resolve the decision?"}</p>
       {reply.question !== piece.question && <p>{reply.question}</p>}
-      {!reply.reviewed && <p><b>Original request</b><br/>{piece.evidence.map(e => e.quote).join(" / ") || "No quoted requirement"}</p>}
       {!reply.reviewed && meaning && <p><b>Tentative selection</b><br/>{meaning}</p>}
       {!reply.reviewed && piece.history?.at(-1)?.reviewed ?
         <div className="revisionPair"><ReplyChanges before={piece.history.at(-1)!.text} after={reply.text}/></div> :
@@ -170,14 +196,14 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       <button className="link" onClick={() => {setAck(false); update(key,{answerDraft:reply.text, reply:undefined, reviewed:false});}}>Reopen this decision</button>
     </div> : <form onSubmit={e => {
       e.preventDefault();
-      if (value.trim()) update(key,{answerDraft:undefined, type:piece.type === "confirmed" ? "unclear" : piece.type, reviewed:false, question, reply:{question,questionId:piece.questionId ?? key,affectedFindingIds:links,text:value,reviewed:false}});
+      if (value.trim()) update(key,proposal);
     }}>
       {reply && <div className="revisionPair" aria-label="Compare replies" role="group">
         <ReplyChanges before={reply.text} after={value}/>
         <button type="button" className="link" onClick={()=>update(key,{answerDraft:undefined,skippedLinks:undefined,affected:reply.affectedFindingIds?.filter(id=>id!==key)})}>Cancel revision</button></div>}
       <label className="replyLabel" htmlFor="client-answer">Client answer</label>
       <p id="reply-guide" className="replyGuide">Step 1 of 2 · Paste the client’s exact words. You’ll review them before adding them to the brief.</p>
-      <textarea id="client-answer" className="answer" aria-label="Client answer" aria-describedby="reply-guide" placeholder="Enter the client's actual answer…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
+      <textarea id="client-answer" className="answer" aria-label="Client answer" aria-describedby="reply-guide" placeholder="Paste the client’s exact words…" value={value} onChange={e => update(key,{answerDraft:e.target.value})} required/>
       {warnings.map(warning=><p role="status" className="evidence" key={warning}>{warning}</p>)}
       {suggestions.length>0 && <section className="evidence" aria-label="Suggested decisions">
         <h3>May also be affected</h3>
@@ -189,7 +215,7 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
       </section>}
       {pieces.length > 1 && <details>
         <summary>Does this reply affect other decisions?</summary>
-        <p>Checked decisions reopen for separate review and leave the checklist.</p>
+        <p>Select any other decisions you’ll need to check again.</p>
         {pieces.filter(p=>p.key !== key).map(p=><label key={p.key} style={{display:"block"}}>
           <input type="checkbox" disabled={!!piece.questionId && piece.questionId===p.questionId} checked={links.includes(p.key)} onChange={e=>{
             const ids=piece.affected ?? [];
@@ -199,16 +225,14 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
           }}/> {p.name}
         </label>)}
       </details>}
-      {!!value.trim() && <section className="evidence" aria-label="Impact preview">
-        <h3>Decisions to review ({links.length})</h3>
-        {links.length>1 && <strong className="scopeNotice">Submitting reopens {links.length-1} linked {links.length===2 ? "decision" : "decisions"}. Check the list before continuing.</strong>}
-        {pieces.filter(p=>links.includes(p.key)).map(p=><p key={p.key}>
-          <b>{p.name}</b> · {p.key===key ? "Awaiting approval" : "Reopens for separate review"}
-          {automatic.includes(p.key) && " · Automatically linked. Uncheck above to exclude."}
-          {p.key!==key && p.reply?.reviewed && revisionWarnings(p,value).map(w=><span key={w}> · {w}</span>)}
-          {p.reviewed && " · Removed from checklist"}
-          {p.key !== key && <><br/>{p.reply?.text || p.statement || p.why}</>}
-        </p>)}
+      {showImpact && <section className="replyImpact" aria-label="Impact preview">
+        {otherChecks.length>0 && <p>Also review <strong>{otherChecks.map(p=>p.name).join(", ")}</strong>.</p>}
+        {pieces.filter(p=>links.includes(p.key) && (p.reply?.reviewed || p.reviewed)).map(p=>
+          <p key={p.key}>
+            <strong>{p.name}</strong> {p.reply?.reviewed && "will need approval again"}{p.reply?.reviewed && p.reviewed && " and "}{p.reviewed && "will leave the checklist"}.
+            {p.key!==key && revisionWarnings(p,value).map(w=><span key={w}> {w}</span>)}
+          </p>)}
+        {blockersBefore!==blockersAfter && <p>Estimation blockers will change from {blockersBefore} to {blockersAfter}.</p>}
       </section>}
       <button className="primary fullwidth" disabled={!value.trim()}>Review client answer</button>
     </form>}
@@ -225,6 +249,7 @@ export default function Assembly({ project, answers, selected: active, select, c
   const [filter, setFilter] = useState("All");
   const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Compare meanings", ...priorities];
   const pending = openQuestions(pieces, answers);
+  const dependencies = pending.filter(p=>p.category==="dependency" || p.key==="content");
   const blockers = pending.filter(p=>priority(p)===priorities[0]);
   function matches(p: Piece, label: string) {
     if (label === "All") return true;
@@ -242,28 +267,35 @@ export default function Assembly({ project, answers, selected: active, select, c
   const position = queue.findIndex(p => p.key === selected);
   function moveTo(target: Piece) {
     select(target.key);
+    requestAnimationFrame(()=>{
     const inspector = document.getElementById("inspector");
     const mobile = window.matchMedia("(max-width: 760px)").matches;
     inspector?.focus({preventScroll:true});
     inspector?.scrollIntoView({block:mobile ? "start" : "nearest"});
+    });
   }
   function reveal(target: Piece) {
     setFilter("All");
     setExpanded(true);
-    requestAnimationFrame(() => moveTo(target));
+    moveTo(target);
   }
+  const linked = piece ? pieces.filter(other=>other!==piece && (
+    piece.reply?.affectedFindingIds?.includes(other.key) || other.reply?.affectedFindingIds?.includes(piece.key)
+  )) : [];
   const open = pending.length;
-  const next = pending.find(item=>item.reply && !item.reply.reviewed) ?? pending[0];
-  const number = (i: number) => String(i+1).padStart(2,"0");
+  const recommended = blockers.length ? blockers : pending;
+  const next = recommended.find(item=>item.reply && !item.reply.reviewed) ?? recommended[0];
+  const needsAnswer = piece && unanswered(piece,answers);
+  const number = (i:number) => String(i+1).padStart(2,"0");
   return <>
     <div className="reviewheading">
-      <div>
+      <div className="reviewIntro">
         <h1>{project.title}</h1>
         <div className="estimate" aria-live="polite">
           <b>{pieces.length ? readiness(pending) : "No active decisions"}</b>
-          <strong>{blockerProgress(pending)}</strong>
+          {!!blockers.length && <strong>{blockerProgress(pending)}</strong>}
         </div>
-        <p>{!pieces.length ? "Restore a dismissed decision or add a requirement." : open ? `${open} of ${pieces.length} decisions still need clarification.` : "All tracked decisions are covered."}</p>
+        <p>{!pieces.length ? "Add or restore a requirement to begin." : open ? open+" of "+pieces.length+" decisions still need clarification." : "All decisions are covered. Check the brief before sharing it."}</p>
       </div>
       <div className="reviewNext" role="group" aria-label="Recommended next step">
         {next && <button className="primary" onClick={() => reveal(next)}>{next.reply ? "Check reply" : "Review next"} · {next.name} →</button>}
@@ -271,12 +303,20 @@ export default function Assembly({ project, answers, selected: active, select, c
       </div>
     </div>
     <div className="reviewControls">
-      {blockers.length > 0 && <details className="blockerPanel">
-        <summary>What blocks the estimate? ({blockers.length})</summary>
-        {blockers.map(item=><button className="outline" key={item.key} onClick={()=>reveal(item)}>
-          <b>{item.name} →</b><span>{blockerReason(item)}</span>
-        </button>)}
-      </details>}
+      <details className="blockerPanel readinessDetails">
+        <summary>{blockers.length ? "What blocks the estimate? ("+blockers.length+")" : "How readiness works"}</summary>
+        <div className="readinessBody">
+          <p>{pieces.length ? "You can estimate once all blockers are resolved. Preferences and development details can stay open." : "Add or restore a requirement to assess readiness."}</p>
+          {blockers.map(item=><button className="outline" key={item.key} onClick={()=>reveal(item)}>
+            <b>{item.name} →</b><span>{blockerReason(item) || item.question}</span>
+          </button>)}
+          {dependencies.length>0 && <><b>Unresolved dependencies</b>
+            {dependencies.map(item=><button key={item.key} className="outline" onClick={()=>reveal(item)}>{item.name} · {priority(item)}</button>)}
+          </>}
+          {!!pieces.length && <p><b>How readiness works</b> · Coverage is {Math.round(100*(pieces.length-open)/pieces.length)}%. It counts confirmed requirements and accepted replies out of all active decisions. Tentative choices stay open.</p>}
+        </div>
+      </details>
+
       <details>
         <summary>Add requirement</summary>
         <form onSubmit={event=>{
@@ -302,20 +342,20 @@ export default function Assembly({ project, answers, selected: active, select, c
           reveal(item);
         }}>Restore {item.name}</button>)}
       </details>}
-    </div>
+        </div>
     <div className="filters" role="group" aria-label="Filter decisions">
-      {filters.map(label => {
-        const count = pieces.filter(p => matches(p,label)).length;
-        if (!count && filter !== label) return null;
-        return <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
-          {label} <b>{count}</b>
-        </button>;
+      {filters.map(label=>{
+        const count=pieces.filter(p=>matches(p,label)).length;
+        return count || filter===label ? <button key={label} aria-pressed={filter===label} onClick={()=>setFilter(label)}>{label} <b>{count}</b></button> : null;
       })}
     </div>
     <div className="layout">
-      <section id="decision-board" tabIndex={-1}><div className="flex boardlabel"><h2>Project decisions</h2>
-        <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length || 1}/>
-        <span>{pieces.length-open} of {pieces.length}</span></div>
+      <section id="decision-board" tabIndex={-1}>
+        <div className="flex boardlabel">
+          <h2>Project decisions</h2>
+          <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length || 1}/>
+          <span aria-live="polite">{pieces.length-open} of {pieces.length}</span>
+        </div>
         {!!pieces.length && !visible.length && <button className="outline" onClick={() => setFilter("All")}>No matching decisions · Show all</button>}
         {visible.length>8 && <button className="link" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded ? "Collapse decision list" : "Show all "+visible.length+" decisions"}</button>}
         <div className="board">{visible.map((p,i) => {
@@ -328,25 +368,28 @@ export default function Assembly({ project, answers, selected: active, select, c
           <button id={"decision-" + pieces.indexOf(p)} className={classes} aria-pressed={p.key === selected} aria-controls="inspector" onClick={() => {
             moveTo(p);
           }}>
-            <span className="mono">{number(pieces.indexOf(p))} / {answer ? "REVIEWED CLIENT ANSWER" : p.conflict ? "CONFLICT" : p.reply ? "REVIEW REPLY" : p.type.toUpperCase()}{p.fork && !answer && " · SCOPE FORK"}</span>
+            <span className="mono">{number(pieces.indexOf(p))} / {answer ? "Client answer" : p.conflict ? "Conflict" : p.reply ? "Check reply" : p.type==="confirmed" ? "Confirmed" : p.type==="missing" ? "Missing" : "Unclear"}</span>
+            {p.versions?.length ? <span className="changeFlag" data-change={p.versions.at(-1)?.change}>{p.versions.at(-1)?.change}</span> : null}
             <strong>{p.constraint && !answer ? "Constraint · " : ""}{p.name}</strong>
-            {(answer || p.evidence.length > 0) && <small>{answer || p.evidence.map(e => "“"+e.quote+"”").join(" · ")}</small>}
+            {(answer || p.evidence.length>0) && <small>{answer || p.evidence.map(e=>"“"+e.quote+"”").join(" · ")}</small>}
           </button></Fragment>;
         })}</div>
       </section>
-      {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}><h2>Original request</h2><SourceQuote project={project} piece={piece}/>
-        <details className="whyFinding" key={piece.key} open={!!piece.conflict}>
-          <summary>{piece.reply?.reviewed ? "Reviewed with client" : piece.conflict ? "Conflicting instructions" : piece.fork ? "Scope Fork" : "Why this classification"}</summary>
-          <p>{piece.reply?.reviewed ? "The accepted reply is included in the brief." : piece.conflict ? "Check the new wording against earlier instructions before confirming scope." : piece.fork ? "The same request supports two workflows with different costs." : piece.type==="confirmed" ? "The highlighted wording explicitly states this requirement." : piece.type==="missing" ? "The request leaves this decision open." : "The wording allows more than one interpretation."}</p>
+      {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}>
+        <h2>Original request</h2>
+        <SourceQuote project={project} piece={piece}/>
+        <details key={piece.key} className="whyFinding" open={!!piece.conflict}>
+          <summary>{piece.conflict ? "Conflicting instructions" : "Why this classification"}</summary>
+          <p>{piece.conflict ? "Check the conflicting wording with the client before confirming this work." : answers[selected] ? "The accepted reply is included in the brief." : piece.type==="confirmed" ? "The client explicitly requested this work in the highlighted text." : piece.type==="missing" ? "The request leaves this detail open. Ask the client before assuming an answer." : "The wording allows more than one interpretation. Confirm what the client meant."}</p>
         </details>
-        <div className="question"><div className="tag">DECISION {number(index)} / {answers[selected] ? "CLIENT ANSWER" : piece.type === "confirmed" && !unanswered(piece,answers) ? "CONFIRMED" : "NEEDS CLARIFICATION"}</div>
-          {unanswered(piece,answers) && blockerReason(piece) &&
-            <p className="hint"><b>Estimation blocker</b> · {blockerReason(piece)}</p>}
-          {piece.fork && piece.question && !piece.reply
-            ? <ForkQuestion key={piece.key + piece.question} text={piece.question}/>
+        <div className="question">
+          <div className="tag">Decision {number(index)} / {answers[selected] ? "Client answer" : !needsAnswer ? "Confirmed" : piece.reply ? "Review reply" : "Needs clarification"}</div>
+          {needsAnswer && <p className="hint"><b>{priority(piece)===priorities[0] ? "Estimation blocker" : piece.preference ? "Preference" : "Development decision"}</b> · {blockerReason(piece) || "You can estimate before the client answers."}</p>}
+          {needsAnswer && piece.question && (!piece.reply || piece.answerDraft!==undefined)
+            ? <ClientQuestion key={piece.key + piece.question} text={piece.question}/>
             : <h2>{piece.question || piece.name}</h2>}
-          {!piece.reply?.reviewed && (piece.edit || !piece.evidence.some(e => e.quote === piece.why)) &&
-            <p className="rationale">{piece.edit ?? piece.why}</p>}
+          {!piece.reply?.reviewed && (piece.edit || !piece.evidence.some(e=>e.quote===piece.why)) && <p className="rationale">{piece.edit ?? piece.why}</p>}
+        {linked.length>0 && <nav className="linkedDecisions" aria-label="Linked decisions"><b>Linked decisions</b>{linked.map(other=><button className="outline" key={other.key} onClick={()=>reveal(other)}>{other.name} →</button>)}</nav>}
           <Inspector key={selected} pieces={project.pieces} piece={piece} update={update}/>
         </div>
         <button className="link" onClick={()=>{

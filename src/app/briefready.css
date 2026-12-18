@@ -634,13 +634,12 @@ body {
 .queue button:disabled { opacity: .55; text-decoration: none }
 @media(max-width:760px) {
   .side .queue {
-    position:sticky;
-    bottom:0;
+    position:static;
     background:#fffefa;
     padding:4px 0 max(4px,env(safe-area-inset-bottom));
     margin-bottom:0;
     gap:4px;
-    box-shadow:0 -6px 12px #fffefa;
+
   }
   .side .queue button { min-height:44px }
   .side .queue button:last-child:not(:first-child):enabled {
@@ -1014,7 +1013,6 @@ body {
   .briefready .layout { margin-top:14px; gap:14px }
   .briefready .board .piece { min-height:68px; padding:12px; gap:4px }
   .briefready .board .piece small { -webkit-line-clamp:1 }
-  #inspector { scroll-margin-top:10px }
 }
 @media print {
   @page { margin:18mm }
@@ -1087,7 +1085,7 @@ body {
   .briefready summary { padding-block:11px }
   .side .queue { gap:8px; padding-bottom:max(8px,env(safe-area-inset-bottom)); flex-wrap:wrap }
   .side .queue button { flex:1 1 86px; white-space:normal; line-height:1.3 }
-  .side :is(input,textarea,button,summary) { scroll-margin-block:18px 138px }
+  .side :is(input,textarea,button,summary) { scroll-margin-block:18px }
   .side:has(textarea:focus) .queue { position:static }
   .reviewNext { box-sizing:border-box; width:100% }
   .reviewNext button { min-width:0; overflow-wrap:anywhere }
@@ -1100,3 +1098,181 @@ body {
   .briefready .draftPreview mark { color:#49350e; background:none; border:1px solid currentColor }
   .briefready .checklist li { padding-block:4pt }
 }
+
+.briefready dialog.evaluation {
+  width:min(92vw,800px); max-height:88dvh; padding:0 clamp(16px,4vw,32px) 26px;
+  font:15px/1.5 system-ui,sans-serif; white-space:normal; text-align:left; overscroll-behavior:contain;
+}
+.evaluation .resultHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 0; border-bottom:1px solid #82918266; position:sticky; top:0; background:inherit; z-index:2 }
+.evaluation h2 { font-size:clamp(21px,3vw,30px); letter-spacing:-.04em; margin:0 }
+.evaluation .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr)); gap:10px; margin:16px 0 }
+.metrics > div { background:#739d791a; border:1px solid #82918266; border-radius:10px; padding:14px; font-size:13px }
+.metrics strong { display:block; font-size:26px; letter-spacing:-1px }
+.evaluation summary { padding:12px 0; font-weight:650; cursor:pointer }
+.runWarning { border-left:3px solid #d0972c; padding:0 12px; background:#dfa92d18 }
+.resultFilters { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px }
+.briefready .resultFilters button { padding:8px 12px; font-size:14px }
+.briefready .resultFilters button[aria-pressed=true] { color:white; background:#254c3c }
+.dark .briefready .resultFilters button[aria-pressed=true] { color:#10271b; background:#b4dfbf }
+.evaluation input { width:100%; padding:12px; font:inherit; border-radius:8px; border:1px solid #829182 }
+.evaluation article,.scopeDelta { border-top:1px solid #82918266; padding:14px 0; font-size:14px }
+.evaluation article p { font:17px/1.6 Georgia,serif; white-space:pre-line; margin:8px 0 }
+.changeFlag { display:inline-block; width:fit-content; padding:3px 8px; margin-right:6px; font:650 12px/1.5 system-ui,sans-serif; border-radius:5px; color:#214c36; background:#d9efdc }
+.changeFlag:is([data-change=Blocked],[data-change=Reopened],[data-change=Omitted],[data-change=Removed]) { color:#842e18; background:#ffdfd4 }
+.changeFlag[data-change=Modified] { background:#dee9ff; color:#244683 }
+.requirementTimeline { list-style:none; padding:0 0 0 10px }
+.requirementTimeline li { border-left:2px solid #82918277; padding:0 0 20px 18px; position:relative; overflow-wrap:anywhere }
+.requirementTimeline li::before { content:""; position:absolute; left:-6px; top:7px; border-radius:50%; width:10px; height:10px; background:#739c80 }
+.requirementTimeline p { margin:6px 0 }
+.scopeDelta { flex-basis:100%; width:100% }
+@media(max-width:500px) {
+  .evaluation .metrics { grid-template-columns:1fr 1fr }
+  .metrics > div:last-child { grid-column:1/-1 }
+}
+
+.syncBar,.draftWarning {
+  margin:0 0 18px; padding:12px 16px; border:1px solid #a4bda5; border-left:4px solid #497954;
+  background:#edf4e8; color:#214a33; border-radius:8px; overflow-wrap:anywhere;
+}
+.syncBar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:14px; font-weight:600 }
+.syncBar a { color:inherit; text-underline-offset:3px }
+.syncBar[data-warning=true],.draftWarning { color:#623608; background:#fff2d0; border-color:#bf8937 }
+.draftWarning p { margin:6px 0 12px }
+.briefready .syncBar button,.briefready .draftWarning button { min-height:44px; padding:8px 14px }
+.exportWarning button { width:100%; margin-top:10px }
+@media screen {
+  .dark .briefready .syncBar { color:#d9ffe5; background:#203e31; border-color:#84bb94 }
+  .dark .briefready :is(.syncBar[data-warning=true],.draftWarning) { color:#ffe4ac; background:#49371f; border-color:#e9b961 }
+  .dark .briefready :is(.draftWarning,.exportWarning) p { color:inherit }
+  .dark .briefready .intake .recovery { color:#ffe4ac; background:#49371f }
+}
+@media print { .syncBar,.draftWarning,.restoreEdits,.exportWarning { display:none !important } }
+
+@media screen {
+  .briefready .side .fullRequest .quote {
+    max-height:38dvh; overflow:auto; white-space:pre-wrap; padding:8px;
+    scrollbar-gutter:stable; border-inline-start:3px solid #95a886
+  }
+  .quoteLinks,.linkedDecisions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-block:10px }
+  .briefready :is(.quoteLinks,.linkedDecisions) button { min-height:44px; padding:8px 12px; overflow-wrap:anywhere }
+  .side .forkOption:has(input:checked) { border:2px dashed #bc842e }
+  .side .forkOption small { display:block; line-height:1.5; text-transform:none; letter-spacing:normal; white-space:normal; padding:6px 10px }
+  .side .evidence.accepted { border-inline-start:5px solid #53895e; padding-inline-start:14px }
+  .briefready .draftWarning { position:sticky; top:0; z-index:5; border-inline-start-width:6px; box-shadow:0 5px 14px #1d2a221a }
+  .briefready .body:has(.draftWarning) :is(button,textarea,input,summary) { scroll-margin-top:190px }
+  .dark .briefready .reviewNext { background:#1e2c27; border-color:#718b7b; color:#e2f3e9 }
+}
+
+@media screen and (min-width:761px) and (max-width:1000px) {
+  .briefready .body:has(.reviewNext) { padding-inline:3% }
+  .briefready .layout { grid-template-columns:minmax(0, 4fr) minmax(0, 5fr); gap:16px }
+  .briefready .side { padding:18px; min-width:0 }
+  .briefready .side .queue { flex-wrap:wrap }
+}
+@media screen and (max-width:650px) {
+  .briefready .reviewNext { gap:6px; padding:6px; grid-template-columns:minmax(0,1fr) auto }
+  .briefready .reviewNext strong { grid-column:1/-1; line-height:1.2; font-size:12px }
+  .briefready .reviewNext button { padding:8px; font-size:13px }
+
+  .briefready .draftWarning { padding:10px; font-size:14px }
+}
+@media screen and (max-width:1000px) {
+  .briefready :is(input,textarea,select) { font-size:16px }
+  .briefready .body:has(:is(input,textarea):focus) :is(.reviewNext,.draftWarning,.side,.queue) { position:static }
+}
+@media screen and (max-height:510px) {
+  .briefready :is(.draftWarning,.side,.side .queue) { position:static }
+}
+
+.briefready .accountPanel.confirmation {
+  width:min(92vw,440px);
+  padding:clamp(18px,4vw,28px);
+  box-shadow:0 20px 64px #071b1640;
+}
+.confirmation::backdrop { background:#102a2299; backdrop-filter:blur(4px) }
+.confirmationHeading { display:flex; align-items:center; gap:12px }
+.confirmationHeading svg { flex:none; color:#704608; background:#ffe39b; padding:7px; border-radius:50%; box-sizing:content-box }
+.briefready .confirmation h2 { font-size:clamp(21px,4vw,25px); letter-spacing:-.035em; line-height:1.15; margin:0 }
+.briefready .confirmation p { font-size:16px; line-height:1.55; margin:16px 0 22px; color:inherit }
+.confirmationActions { display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #84968966; padding-top:18px }
+.briefready .confirmationActions button { margin:0; min-height:46px; padding:10px 16px }
+@media (max-width:440px) {
+  .confirmationActions { flex-direction:column }
+}
+
+
+/* Review board and evidence sheet */
+.briefready .reviewIntro h1 { font-size:clamp(30px,3.2vw,40px); overflow-wrap:anywhere }
+.briefready .reviewIntro { min-width:0; flex:1 1 380px }
+.briefready .reviewNext { max-width:100%; padding:9px; background:#e9eddf; border-color:#c9d1bd }
+.briefready .reviewNext button { min-width:0; padding:11px 15px }
+.briefready .reviewControls summary { min-height:32px; display:list-item; line-height:1.5; padding-block:5px; cursor:pointer }
+.readinessBody p { font-size:15px; margin-block:12px }
+.readinessBody button { gap:4px }
+.briefready .board .piece { min-height:108px; padding:15px; gap:7px }
+.briefready .board .piece .mono,.briefready .side .tag { text-transform:uppercase }
+.briefready .board .piece small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.4 }
+.briefready .side .quote { margin:10px 0 16px }
+.briefready .side .questionTitle .copyDecision { display:inline-flex; align-items:center; gap:5px; min-height:38px; padding:7px 10px; font-size:13px }
+.questionTitle [role=status]:empty { display:none }
+.briefready .side .replyLabel { margin-bottom:4px }
+.briefready .side .replyGuide { margin:0; font-size:14px; line-height:1.45 }
+.briefready .side .rationale { font-size:15px; line-height:1.5; margin-top:6px }
+.briefready .side .hint { line-height:1.5 }
+.briefready .reviewControls details { padding-block:9px }
+.briefready .layout .side { scroll-margin-top:16px }
+@media (max-width:760px) {
+  .briefready .reviewheading { display:contents }
+  .briefready .reviewIntro { margin-bottom:12px }
+  .briefready .reviewNext { display:grid; grid-template-columns:minmax(0,1fr) auto; position:sticky; top:0; z-index:5; gap:6px; padding:6px }
+  .briefready .reviewNext button { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:8px; font-size:13px }
+  .briefready .layout .side,.briefready .layout :is(button,summary,textarea) { scroll-margin-top:72px }
+  .briefready .board .piece { min-height:88px; padding:12px }
+  .briefready .board .piece small { -webkit-line-clamp:1 }
+  .briefready .reviewControls { gap:6px; margin:10px 0 }
+  .briefready .filters { margin-top:8px }
+  .briefready .reviewControls details { padding:5px 12px }
+  .briefready .side .questionTitle .copyDecision { min-height:44px }
+}
+@media (min-width:360px) and (max-width:440px) {
+  .briefready .board:has(.piece:nth-child(5)) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .briefready .board .piece { padding:10px; min-height:90px }
+  .briefready .board .piece strong { font-size:16px }
+}
+.dark .briefready .reviewNext { background:#1e2c27; border-color:#718b7b; color:#e2f3e9 }
+
+@media screen and (min-width:761px) {
+  .briefready .body:has(> .reviewheading) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:18px;
+  }
+  .briefready .body:has(> .reviewheading) > * { grid-column:1/-1; min-width:0 }
+  .briefready .reviewheading { display:contents }
+  .briefready .reviewNext {
+    position:sticky; top:6px; z-index:5; align-self:center; justify-self:end;
+    display:grid; grid-template-columns:minmax(0,1fr) auto; box-sizing:border-box;
+  }
+  .briefready .reviewNext button { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .briefready .reviewControls { margin:24px 0 0; padding-top:16px; border-top:1px solid #82918266 }
+  .briefready .layout .side { top:86px; scroll-margin-top:86px }
+  .briefready .layout :is(button,summary,input,textarea),.reviewControls :is(button,summary,input,textarea) { scroll-margin-top:86px }
+}
+@media screen and (min-width:761px) and (max-width:950px) {
+  .briefready .reviewIntro,.briefready .reviewNext { grid-column:1/-1 }
+  .briefready .reviewNext { margin-top:12px; width:100% }
+}
+@media screen and (max-width:760px) {
+  .briefready .side .whyFinding { padding:8px 12px; margin:12px 0 }
+}
+
+.replyImpact {
+  margin:10px 0 14px;
+  padding:10px 14px;
+  background:#eff3e9;
+  border-left:3px solid #71926f;
+  border-radius:0 8px 8px 0;
+}
+.briefready .replyImpact p { font-size:15px; line-height:1.5; margin:0; overflow-wrap:anywhere }
+.briefready .replyImpact p + p { margin-top:6px }
+.dark .briefready .replyImpact { background:#253e34; border-color:#9ed4b2 }

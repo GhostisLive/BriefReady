@@ -42,7 +42,10 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await projects.click();
   await page.getByText("Resume",{exact:true}).click();
   await expect(page.locator("#brief")).toHaveValue("Revised scope");
+  await expect(page.locator(".syncBar")).toHaveCount(0);
   await page.locator("#brief").fill("Add a membership portal");
+  await expect(page.locator(".syncBar")).toHaveText("Version saved");
+  await expect(page.locator(".syncBar")).toHaveCount(0);
   await expect(page.locator("footer")).toContainText("Version saved");
   await projects.click();
   const dashboard = page.getByRole("region",{name:"My projects"});
@@ -61,7 +64,7 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await expect(page.locator("#brief")).toHaveValue("Add a membership portal");
   await projects.click();
   await dashboard.getByText("Duplicate").click();
-  await dashboard.getByRole("article").first().getByText("Archive").click();
+  await dashboard.getByRole("article").filter({hasText:"Film site copy"}).getByText("Archive").click();
   await dashboard.getByLabel("Show").selectOption("Archived");
   await expect(dashboard.getByText("Film site copy")).toBeVisible();
   await dashboard.getByLabel("Show").selectOption("History");
@@ -72,7 +75,7 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await page.getByRole("button",{name:"Account settings"}).click();
   await page.getByText("Delete account").click();
   await page.getByLabel("Current password").fill(password);
-  page.once("dialog",dialog=>dialog.accept());
   await page.getByRole("button",{name:"Delete account"}).click();
+  await page.locator("dialog.confirmation").getByRole("button",{name:"Delete permanently"}).click();
   await expect(page.getByRole("button",{name:"Sign in"})).toBeVisible();
 });

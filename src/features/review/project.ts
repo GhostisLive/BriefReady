@@ -5,6 +5,8 @@ type RequirementVersion = {
   change:"Added"|"Removed"|"Modified"|"Reopened"|"Accepted";
   wording:string;
   previous?:string;
+  approvalLost?:boolean;
+  checklistRemoved?:boolean;
 };
 
 export type Piece = {
@@ -154,11 +156,15 @@ export function estimation(pieces:Piece[],answers:Answers) {
     blockerCount:blockers.length,blockers};
 }
 
-export function projectProgress(project: Project) {
-  const answers = Object.fromEntries(project.pieces.flatMap(p => p.reply?.reviewed ? [[p.key,p.reply.text]] : []));
-  const pending = openQuestions(project.pieces,answers);
-  const total = project.pieces.length;
+export function decisionProgress(pieces: Piece[]) {
+  const answers = Object.fromEntries(pieces.flatMap(p => p.reply?.reviewed ? [[p.key,p.reply.text]] : []));
+  const pending = openQuestions(pieces,answers);
+  const total = pieces.length;
   return {total, covered:total-pending.length, blockers:pending.filter(p=>priority(p)===priorities[0]).length};
+}
+
+export function projectProgress(project:Project) {
+  return decisionProgress(project.pieces);
 }
 
 export function readiness(open: Piece[]) {
@@ -330,7 +336,9 @@ export function compose(project: Project, answers: Answers) {
 
 export function recordChange(p:Piece,change:RequirementVersion["change"],prior?:Piece):Piece {
   const wording=(item:Piece)=>item.reply?.text || item.edit || item.statement || item.question || item.name;
-  const entry={change,wording:wording(p),previous:prior && wording(prior)};
+  const entry={change,wording:wording(p),previous:prior && wording(prior),
+    approvalLost:!!prior?.reply?.reviewed && !p.reply?.reviewed,
+    checklistRemoved:!!prior?.reviewed && !p.reviewed};
   return {...p,versions:[...(p.versions ?? []),entry]};
 }
 

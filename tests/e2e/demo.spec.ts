@@ -67,8 +67,12 @@ for (const width of [320, 375, 430, 768, 1024, 1440]) {
     await capture("04-answer");
     await page.getByText("Add revised reply").click();
     await page.getByLabel("Client answer").fill("Collect preferred times. Reception will email to confirm.");
-    await expect(page.locator(".revisionPair del")).toHaveText("call");
-    await expect(page.locator(".revisionPair ins")).toHaveText("email");
+    const comparison = page.getByRole("group",{name:"Compare replies"});
+    await expect(comparison.locator("del")).toHaveText("call");
+    await expect(comparison.locator("ins")).toHaveText("email");
+    await page.getByText(/Requirement history \(/).click();
+    await expect(page.locator(".requirementTimeline li")).toHaveCount(2);
+    await page.getByText(/Requirement history \(/).click();
     await page.getByLabel("Client answer").fill("Reserve the selected slot immediately and send a confirmation.");
     await expect(page.getByRole("group",{name:"Compare replies"})).toContainText("Reception will call");
     await capture("04-revision");
@@ -97,8 +101,8 @@ for (const width of [320, 375, 430, 768, 1024, 1440]) {
       await page.getByText("Compare with current").click();
       await expect(page.locator(".comparison mark").last()).toHaveText("+ Changed draft");
       await projects.click();
-      page.once("dialog", dialog => dialog.accept());
       await page.getByText("Resume", {exact:true}).click();
+      await page.locator("dialog.confirmation").getByRole("button",{name:"Open version"}).click();
       await expect(page.locator("#brief")).toHaveValue(/Reception will call/);
       const download = page.waitForEvent("download");
       await page.getByText("Download for Word", {exact:false}).click();
