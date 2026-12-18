@@ -885,3 +885,29 @@ it("combines synonymous capabilities without merging a qualified alternative",as
   const result=await analyse(rows.join(" "));
   expect(result.findings.map(f=>f.statement)).toEqual([rows[0],rows[2]]);
 });
+
+it("keeps deferred work out of confirmed scope",async()=>{
+  const text="Add exports if budget allows.";
+  provider([explicit(text)]);
+  expect((await analyse(text)).findings.some(f=>f.status==="confirmed" && f.category==="deliverable")).toBe(false);
+});
+
+it("separates coordinated deliverables and recovers an omitted exclusion",async()=>{
+  provider([explicit("Show the seating chart")]);
+  const draft=await analyse("Show the seating chart and photo gallery. Skip recording.");
+  expect(draft.findings.filter(f=>f.category==="deliverable").map(f=>f.statement)).toEqual(["seating chart","photo gallery"]);
+  expect(draft.findings.find(f=>f.category==="constraint")?.statement).toBe("Skip recording.");
+});
+
+it("recovers a second coordinated feature from an incomplete bakery finding",async()=>{
+  provider([explicit("publish the allergen chart"),{...explicit("We won’t take online orders."),category:"constraint"}]);
+  const draft=await analyse("Please publish the allergen chart and cake gallery. We won’t take online orders.");
+  expect(draft.findings.filter(f=>f.category==="deliverable").map(f=>f.statement)).toEqual(["allergen chart","cake gallery"]);
+});
+
+it("splits launch features and replaces a spurious missing dependency with the exclusion",async()=>{
+  provider([explicit("Scoreboard and team roster for launch"),{...explicit(""),topic:"live streaming",category:"dependency",status:"missing",question:"Is live streaming required?"}]);
+  const draft=await analyse("Scoreboard and team roster for launch, please. Skip live streaming.");
+  expect(draft.findings.map(f=>[f.category,f.statement])).toEqual([
+    ["deliverable","Scoreboard"],["deliverable","team roster"],["constraint","Skip live streaming."]]);
+});

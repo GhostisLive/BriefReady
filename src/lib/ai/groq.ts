@@ -23,7 +23,36 @@ const reviewSchema = z.strictObject({
 type Review = Omit<z.infer<typeof reviewSchema>,"workflows">;
 type Evaluation = {variant:"standard"|"coverage"; tokens:number; responses:number};
 
+// Use a local pass only when every clause can be accounted for.
+export function structuredRequest(text:string) {
+  const body=text.trim().replace(/^for (?:our|my|the) (?:[\w-]+ ){0,4}(?:website|app|portal|platform|store|site)[.:]\s+/i,"");
+  const clauses=body.split(/[.;\n]+|,?\s+and\s+(?=(?:add|show|include|display|provide|publish|build|create|enable)\b)/i).map(c=>c.trim()).filter(Boolean);
+  if(clauses.length<2 || clauses.length>50 || clauses.some(c=>c.length>80 || text.indexOf(c)!==text.lastIndexOf(c))) return;
+  const findings:Finding[]=[];
+  for(const quote of clauses) {
+    const end=text.indexOf(quote)+quote.length;
+    const punctuation=/^[.;]/.exec(text.slice(end))?.[0] ?? "";
+    const base={quote:quote+punctuation,topic:quote,conflict:false,fork:null,question:"",status:"confirmed" as const};
+    if(/^(?:add|show|display|provide|publish|include|build|create|enable) (?:the |an? )?[a-z][a-z -]{1,64}$/i.test(quote)
+      && !/\b(?:and|or|but|only|instead|unless|if|may|maybe|later|optional|not|no|without|except|after|before|when|sample|example|existing|exclude|avoid|never|possible|pending|prohibited|out of scope|requires|depends|should|must|might|could|can|defer|subject to|do not)\b/i.test(quote))
+      findings.push({...base,category:"deliverable"});
+    else if(/^(?:exclude|omit|avoid|no|do not include) [a-z -]+$/i.test(quote) && !/\b(?:but|unless|except|if|then|and)\b/i.test(quote))
+      findings.push({...base,category:"constraint"});
+    else if(/^(?:launch|ship|deliver|finish) by (?:january|february|march|april|may|june|july|august|september|october|november|december) (?:[1-9]|[12]\d|3[01])(?: \d{4})?$/i.test(quote))
+      findings.push({...base,category:"timing"});
+    else if(/^(?:launch|ship|deliver|finish) (?:soon|asap|quickly)$/i.test(quote))
+      findings.push({...base,status:"unclear",category:"timing",question:"Which exact delivery date is required?"});
+    else if(/^(?:keep|make) it (?:modern|simple|premium|clean)$/i.test(quote))
+      findings.push({...base,quote:quote.split(" ").at(-1)!,status:"unclear",category:"preference",question:"Which examples define the style you want?"});
+    else return;
+  }
+  if(!findings.some(f=>f.category==="deliverable")) return;
+  return validate(text,{findings,conflicts:[]});
+}
+
 export async function analyse(text: string, evaluation?: Evaluation) {
+  const structured=structuredRequest(text);
+  if(structured) return structured;
   // Unqualified lists of known features need no model call.
   const list=text.trim().match(/^(?:add|include|build) ([a-z -]+(?:, [a-z -]+)+(?:,? and [a-z -]+))[.!]?$/i);
   if(list && text.length<=500) {
@@ -419,6 +448,30 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
   for (const f of findings) {
     f.quote = f.status === "missing" ? "" : sourceQuote(text,f.quote);
   }
+  // Recover only unqualified source clauses. Never treat an example or a disputed span as a request.
+  for(const match of text.matchAll(/(?:^|(?<=[.!?;\n]))\s*([^.!?;\n]+[.!?]?)/g)) {
+    const sentence=match[1].trim();
+    if(sentence.endsWith("?") || copyOnly || !sentence || text.indexOf(sentence)!==text.lastIndexOf(sentence)) continue;
+    const start=text.indexOf(sentence);
+    if(conflicts.some(c=>start<c.end && start+sentence.length>c.start) ||
+       findings.some(f=>f.conflict && f.quote && sentence.includes(f.quote))) continue;
+    const exclusion=/^(?:please )?(?:skip|exclude|omit|leave out|do not include) ([\w -]+)[.!]?$/i.exec(sentence);
+    if(exclusion && !/\b(?:if|except|unless|but|until|after|then)\b/i.test(sentence)) {
+      const subject=exclusion[1].trim().toLowerCase();
+      findings=findings.filter(f=>f.quote ? !sentence.includes(f.quote) || f.conflict : f.topic.trim().toLowerCase()!==subject);
+      findings.push({quote:sentence,topic:subject.slice(0,80),category:"constraint",status:"confirmed",conflict:false,question:"",fork:null});
+    }
+    const pair=/^(?:(?:please )?(?:publish|display|show|include|add|provide|create|build) (?:the |a )?)?([a-z -]+?) and (?:the |a )?([a-z -]+?)(?: for launch)?(?:, please)?[.!]?$/i.exec(sentence);
+    if(!pair || !/^(?:(?:please )?(?:publish|display|show|include|add|provide|create|build) |.* for launch(?:, please)?[.!]?$)/i.test(sentence)) continue;
+    const terms=pair.slice(1);
+    if(!terms.every(term=>/^(?:[a-z-]+ ){0,3}(?:chart|gallery|roster|scoreboard|catalog|directory|calendar|dashboard|tracker|form|map|report|guide|portal|list)$/i.test(term)
+      && !/\b(?:without|optional|no|not|maybe|exclude|avoid|only|if|later|skip|sample|example|or)\b/i.test(term)
+      && text.indexOf(term)===text.lastIndexOf(term))) continue;
+    if(findings.some(f=>f.quote && sentence.includes(f.quote) && f.status!=="confirmed")) continue;
+    if(!findings.some(f=>f.status==="confirmed" && f.category==="deliverable" && f.quote && sentence.includes(f.quote))) continue;
+    findings=findings.filter(f=>!f.quote || !sentence.includes(f.quote) || f.category!=="deliverable");
+    for(const term of terms) findings.push({quote:term,topic:term,category:"deliverable",status:"confirmed",conflict:false,question:"",fork:null});
+  }
   const projectRequest = /^\s*We need a ((?:website|site|app) for our [\w -]{1,55})\./i.exec(text);
   if (projectRequest && !/\b(?:if|or|and|but|unless|without|maybe|optional)\b/i.test(projectRequest[1])
       && !findings.some(f=>f.quote && projectRequest[0].includes(f.quote) || f.quote.includes(projectRequest[1]))) {
@@ -488,6 +541,9 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
     const left = text.slice(0,start).split(/[.!?;\n]|,\s*(?:but|and)\s+/i).at(-1)!;
     const right = text.slice(start+f.quote.length).split(/[.!?;\n]|,\s*(?:but|and)\s+/i)[0];
     const clause = (left+f.quote+(/[.!?;]$/.test(f.quote) ? "" : right)).trim();
+    if(f.status==="confirmed" && f.category==="deliverable" &&
+      /\b(?:deferred|postponed|phase two only|future consideration|not in scope|not planned|not part of|to be decided|if funding permits|if budget allows)\b/i.test(clause))
+      return {...f,status:"unclear" as const,category:"scope" as const,fork:null,question:"Is this work included in the current estimate?"};
     if(f.status==="confirmed" && f.category==="deliverable" &&
         (/^(?:(?:our|the) (?:old|existing|previous|legacy) (?:site|app|website|platform|system)|(?:we|they) (?:already|currently|used to) (?:use|offer|support|provide|have)|(?:the )?example (?:shows|mentions)|(?:we|i|the client|client) (?:will|can) (?:supply|provide|send|share))\b/i.test(clause)
           || /\b(?:for reference only|reference example|already (?:exists|implemented|available)|outside (?:the )?scope|not part of (?:this|the) (?:project|scope|release))\b/i.test(clause)

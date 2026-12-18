@@ -1,7 +1,14 @@
 import { checklistWording, parseDraft } from "../../lib/domain/brief";
 import { fixture, sample } from "./example";
 
+type RequirementVersion = {
+  change:"Added"|"Removed"|"Modified"|"Reopened"|"Accepted";
+  wording:string;
+  previous?:string;
+};
+
 export type Piece = {
+  versions?: RequirementVersion[];
   category?: ReturnType<typeof parseDraft>["findings"][number]["category"];
   development?: boolean;
   priority?: "first" | "normal" | "later";
@@ -103,7 +110,9 @@ function findingTitle(f: ReturnType<typeof parseDraft>["findings"][number]) {
 }
 
 export function liveProject(source: string, response: unknown): Project {
-  const data = parseDraft([{ id: "request", kind: "request", text: source }], response);
+  const payload=response && typeof response==="object" && "estimation" in response
+    ? Object.fromEntries(Object.entries(response).filter(([key])=>key!=="estimation")) : response;
+  const data = parseDraft([{ id: "request", kind: "request", text: source }], payload);
   if (!data.findings.length) throw new Error("No project decisions were found. Add more detail and try again.");
   const event = /^(?:hi,? )?(?:we['’]re|we are) organi[sz]ing (?:an? )?(?:[\w-]+ ){0,4}?((?:music |film |food |art )?(?:festival|concert|conference|event)) and need a website\b/i.exec(source.trim());
   return {
@@ -128,10 +137,21 @@ export const unanswered = (p: Piece, answers: Answers) => p.type !== "confirmed"
 export const priorities = ["Estimation blockers", "Development decisions", "Preferences"] as const;
 
 export function priority(p: Piece) {
-  if (p.conflict || p.fork) return priorities[0];
+  if (p.conflict || p.fork || p.category==="dependency") return priorities[0];
   if (p.preference) return priorities[2];
   if (p.development) return priorities[1];
   return priorities[0];
+}
+
+export function estimation(pieces:Piece[],answers:Answers) {
+  const pending=openQuestions(pieces,answers);
+  const blockers=pending.filter(p=>priority(p)===priorities[0]).map(p=>({
+    requirementId:p.key.replace(/^finding-/,""),name:p.name,
+    category:p.category ?? "scope",reason:blockerReason(p),question:p.question,
+    affectedIds:automaticLinks({...p,answerDraft:""},pieces).map(id=>id.replace(/^finding-/,"")),
+  }));
+  return {ready:pieces.length>0 && blockers.length===0,total:pieces.length,unresolved:pending.length,
+    blockerCount:blockers.length,blockers};
 }
 
 export function projectProgress(project: Project) {
@@ -154,7 +174,7 @@ export function blockerProgress(open: Piece[]) {
 
 export function blockerReason(p: Piece) {
   if (p.conflict) return "Conflicting instructions change which work to price.";
-  if (p.preference || p.development) return "";
+  if (priority(p)!==priorities[0]) return "";
   if (p.fork) return "The alternatives require different implementation work.";
   switch (p.category ?? p.key) {
     case "deadline": case "timing": return "The schedule determines staffing and rush costs.";
@@ -172,6 +192,9 @@ export function revisionWarnings(piece:Piece,value:string) {
   const old=clean(previous.text), next=clean(value);
   if(old===next) return [];
   const incompatible=[
+    [/\b(?:guests? (?:can|may)|without (?:an account|signing in)|guest checkout)\b/,/\b(?:login required|sign.in required|must (?:log in|sign in|register)|registered users only)\b/],
+    [/\b(?:offline|without (?:internet|a connection))\b/,/\b(?:online only|active connection|requires internet)\b/],
+    [/\b(?:keep forever|indefinitely)\b/,/\b(?:expire|delete|purge) after\b/],
     [/\b(?:public|open to everyone|anyone)\b/,/\b(?:members only|private|staff only|restricted access)\b/],
     [/\b(?:free of charge|at no cost|complimentary)\b/,/\b(?:charge a fee|paid|payment required)\b/],
     [/\b(?:instantly|automatically|instant confirmation)\b/,/\b(?:staff review|manual approval|manually)\b/],
@@ -222,7 +245,7 @@ export function affectedKeys(piece: Piece, pieces: Piece[]) {
 }
 
 function rank(p: Piece) {
-  const group = p.conflict || p.fork ? 0 : p.development ? 2 : p.preference ? 3 : 1;
+  const group = p.conflict || p.fork ? 0 : priorities.indexOf(priority(p))+1;
   return group * 3 + (p.priority === "first" ? 0 : p.priority === "later" ? 2 : 1);
 }
 
@@ -270,7 +293,7 @@ export const questions = (pieces: Piece[]) => groupedQuestions(pieces,(p,i) => (
 
 export function compose(project: Project, answers: Answers) {
   const open = openQuestions(project.pieces, answers);
-  const confirmed = project.pieces.filter(p => p.type === "confirmed");
+  const confirmed = project.pieces.filter(p => p.type === "confirmed" && !p.conflict && !p.reply);
   const answered = project.pieces.filter(p => answers[p.key]);
   const restrictions = confirmed.filter(p => p.constraint);
   const excluded = restrictions.filter(p => /^(no |without |exclude|omit |do not |never |out of scope)/i.test(p.statement?.trim() ?? ""));
@@ -305,10 +328,21 @@ export function compose(project: Project, answers: Answers) {
   ].join("\n\n");
 }
 
+export function recordChange(p:Piece,change:RequirementVersion["change"],prior?:Piece):Piece {
+  const wording=(item:Piece)=>item.reply?.text || item.edit || item.statement || item.question || item.name;
+  const entry={change,wording:wording(p),previous:prior && wording(prior)};
+  return {...p,versions:[...(p.versions ?? []),entry]};
+}
+
 export function updatePieces(pieces: Piece[], key: string, patch: Partial<Piece>) {
   const reply = patch.reply;
   const submitting = "answerDraft" in patch && reply && !reply.reviewed;
   const reopening = "reply" in patch && !reply;
+  const source=pieces.find(p=>p.key===key);
+  const affected=new Set(submitting ? reply.affectedFindingIds : reopening ? source?.reply?.affectedFindingIds : []);
+  if(source && (reopening || submitting)) {
+    for(const id of affectedKeys({...source,answerDraft:reply?.text ?? ""},pieces)) affected.add(id);
+  }
   return pieces.map(p => {
     if (p.key === key) {
       const next = {...p,...patch};
@@ -317,15 +351,23 @@ export function updatePieces(pieces: Piece[], key: string, patch: Partial<Piece>
       if (reply?.reviewed) next.conflict = false;
       const previous = next.history?.findLast(version => version.reviewed);
       if (submitting && previous && previous.text !== reply.text) next.conflict = true;
+      if(reopening || submitting) {
+        next.type="unclear";
+        next.reviewed=false;
+        if(reply) next.reply={...reply,affectedFindingIds:[...affected]};
+      }
+      if(reopening) return recordChange(next,"Reopened",p);
+      if(reply?.reviewed) return recordChange(next,"Accepted",p);
+      if(submitting || ("edit" in patch && p.edit!==patch.edit)) return recordChange(next,"Modified",p);
       return next;
     }
-    if (!submitting || !reply.affectedFindingIds?.includes(p.key)) return p;
-    return {...p, type:"unclear" as const, reviewed:false, conflict:true,
+    if (!affected.has(p.key)) return p;
+    return recordChange({...p, type:"unclear" as const, reviewed:false, conflict:true,
       question:p.question || "What should change about " + p.name + "?",
       relatedHistory:p.revision ? [...(p.relatedHistory ?? []),p.revision] : p.relatedHistory,
-      revision:{text:reply.text,question:reply.question},
+      revision:reply ? {text:reply.text,question:reply.question} : undefined,
       history:p.reply ? [...(p.history ?? []),p.reply] : p.history,
-      reply:undefined};
+      reply:undefined},"Reopened",p);
   });
 }
 

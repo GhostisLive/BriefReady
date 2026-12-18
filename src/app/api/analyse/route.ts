@@ -1,4 +1,5 @@
-import { analyse, IncompleteOutput, InvalidEvidence, InvalidJson, ProviderError } from "../../../lib/ai/groq";
+import { estimation, liveProject } from "../../../features/review/project";
+import { analyse, structuredRequest, IncompleteOutput, InvalidEvidence, InvalidJson, ProviderError } from "../../../lib/ai/groq";
 import { sourceSchema } from "../../../lib/domain/brief";
 
 // Per-instance budget; use a shared deployment limit when scaling beyond one instance.
@@ -11,6 +12,7 @@ function providerLimit() {
   return Response.json({error}, {status:429, headers:{"Retry-After":String(seconds)}});
 }
 
+const failures=new Map<number,number>();
 const timings = new Map<number,number[]>();
 // In-flight repeats share one budget slot. Never retain completed requests.
 const pending = new Map<string,Promise<Response>>();
@@ -25,6 +27,13 @@ export async function POST(req: Request) {
   samples.push(elapsed);
   if(samples.length>100) samples.shift();
   timings.set(status,samples);
+  if(!response.ok) {
+    const count=(failures.get(status) ?? 0)+1;
+    failures.set(status,count);
+    if(process.env.NODE_ENV==="production") console.warn("Analysis failed",{
+      status,count,elapsedMs:Math.round(elapsed),retryAfter:response.headers.get("Retry-After")
+    });
+  }
   if (process.env.NODE_ENV === "production") {
     const sorted=[...samples].sort((a,b)=>a-b);
     const percentile=(q:number)=>Math.round(sorted[Math.ceil(q*sorted.length)-1]);
@@ -50,8 +59,15 @@ async function handleAnalysis(req: Request) {
     }
     text = sourceSchema.parse({ id:"request",kind:"request",text:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks))).text }).text;
   } catch { return error("Use 1–10,000 characters.",400); }
-  if (!process.env.GROQ_API_KEY) return error("Analysis is not configured.",503);
-  if (Date.now() < providerRetryAt) return providerLimit();
+  if (!process.env.GROQ_API_KEY || Date.now()<providerRetryAt) {
+    try {
+      const local=structuredRequest(text);
+      if(local) return resultWithEstimate(text,local);
+    } catch {
+      return error("Could not verify the draft. Check the original request.",502);
+    }
+    return Date.now()<providerRetryAt ? providerLimit() : error("Analysis is not configured.",503);
+  }
   if (Date.now() >= reset) { reset = Date.now()+60000; calls = 0; }
   const existing=pending.get(text);
   if(existing) return (await existing).clone();
@@ -65,12 +81,20 @@ async function handleAnalysis(req: Request) {
   return (await work).clone();
 }
 
+function resultWithEstimate(text:string,draft:Awaited<ReturnType<typeof analyse>>) {
+  const project=liveProject(text,draft);
+  return Response.json({...draft,estimation:estimation(project.pieces,{})},{headers:{"Cache-Control":"no-store"}});
+}
+
 async function infer(text:string) {
   const error = (message:string,status:number)=>Response.json({error:message},{status});
-  try { return Response.json(await analyse(text), {headers:{"Cache-Control":"no-store"}}); }
+  try {
+    return resultWithEstimate(text,await analyse(text));
+  }
   catch (e) {
     if (e instanceof Error && e.name === "TimeoutError") return error("Analysis timed out.", 504);
     if (e instanceof ProviderError) {
+      if(process.env.NODE_ENV==="production") console.warn("Provider failure",{status:e.status,retryAfter:e.retryAfter});
       if (e.status === 429) {
         const delay=Number.isFinite(e.retryAfter) && e.retryAfter>0 ? Math.min(e.retryAfter,86400) : 30;
         providerRetryAt=Math.max(providerRetryAt,Date.now()+delay*1000);

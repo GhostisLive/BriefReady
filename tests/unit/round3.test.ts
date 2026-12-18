@@ -21,12 +21,22 @@ it.skipIf(!offline && process.env.TEST_ROUND3 !== "1")("scores distinct findings
   const fingerprint = createHash("sha256").update(hash).update(process.env.GROQ_MODEL || "openai/gpt-oss-20b");
   for (const file of ["src/lib/ai/groq.ts","src/lib/domain/brief.ts","src/lib/domain/scope-conflicts.ts"])
     fingerprint.update(readFileSync(file));
-  const directory = ".briefready/benchmarks/" + fingerprint.digest("hex").slice(0,16);
+  const version=fingerprint.digest("hex").slice(0,16);
+  const directory = ".briefready/benchmarks/" + version;
+  const timings:number[]=[];
+  let providerRequests=0;
+  const errors:{request:number;reason:string}[]=[];
   mkdirSync(directory,{recursive:true});
   let evidence=0, status=0, category=0, recalled=0, total=0, explicit=0, failures=0;
   const omissions:string[]=[], duplicates:string[]=[], unsupported:string[]=[];
   function report(requests:number) {
-    console.info(JSON.stringify({requests,total,evidence,status,category,recalled,explicit,failures,omissions,duplicates,unsupported}));
+    const sorted=[...timings].sort((a,b)=>a-b);
+    const latency=(p:number)=>sorted[Math.ceil(sorted.length*p)-1] ?? null;
+    const summary={version,hash,model:process.env.GROQ_MODEL || "openai/gpt-oss-20b",requests,providerRequests,
+      total,evidence,status,category,recalled,explicit,recall:explicit?recalled/explicit:null,failures,errors,
+      latencyMs:{samples:sorted.length,p50:latency(.5),p95:latency(.95)},omissions,duplicates,unsupported};
+    writeFileSync(directory+"/report.json",JSON.stringify(summary,null,2)+"\n");
+    console.info(JSON.stringify(summary));
   }
   for (const [index,{text,labels}] of rows.entries()) {
     let findings: Awaited<ReturnType<typeof analyse>>["findings"] = [];
@@ -36,14 +46,31 @@ it.skipIf(!offline && process.env.TEST_ROUND3 !== "1")("scores distinct findings
       report(index);
       throw new Error("Incomplete benchmark. Resume with RESUME_ROUND3=1 and TEST_ROUND3=1.");
     }
-    if (cached) findings=JSON.parse(readFileSync(path,"utf8"));
+    const meta=path+".metrics";
+    let usedProvider=false;
+    if(cached) {
+      findings=JSON.parse(readFileSync(path,"utf8"));
+      if(existsSync(meta)) {
+        const metrics=JSON.parse(readFileSync(meta,"utf8"));
+        timings.push(metrics.elapsed);
+        if(metrics.provider) providerRequests++;
+      }
+    }
     else for (let attempt=0;attempt<3;attempt++) {
       try {
-        findings=(await analyse(text)).findings;
+        const usage={variant:"standard" as const,tokens:0,responses:0};
+        const start=performance.now();
+        findings=(await analyse(text,usage)).findings;
+        const elapsed=Number((performance.now()-start).toFixed(3));
+        timings.push(elapsed);
+        usedProvider=usage.responses>0;
+        if(usedProvider) providerRequests++;
+        writeFileSync(meta,JSON.stringify({elapsed,provider:usedProvider}));
         writeFileSync(path,JSON.stringify(findings));
         break;
       }
       catch(error) {
+        errors.push({request:index+1,reason:error instanceof ProviderError?"HTTP "+error.status:error instanceof Error?error.name:"unknown"});
         if (error instanceof ProviderError && error.status===429 && attempt<2) {
           const seconds = Math.max(error.retryAfter || 60, 30 * (attempt+1));
           // Each analysis needs two calls. Pause long quota waits instead of repeatedly starting over.
@@ -77,8 +104,8 @@ it.skipIf(!offline && process.env.TEST_ROUND3 !== "1")("scores distinct findings
     for (const f of findings) if (f.status==="confirmed" && f.category==="deliverable" &&
       !labels.some(([q,,kind])=>kind==="deliverable" && matches(q).includes(f)))
       unsupported.push((index+1)+" "+f.statement);
-    if ((index+1)%10===0) report(index+1);
-    if (!cached) await new Promise(resolve=>setTimeout(resolve,18000));
+    if (!offline || (index+1)%10===0) report(index+1);
+    if (usedProvider) await new Promise(resolve=>setTimeout(resolve,18000));
   }
   expect(failures).toBe(0);
   expect(recalled/explicit).toBeGreaterThanOrEqual(0.9);

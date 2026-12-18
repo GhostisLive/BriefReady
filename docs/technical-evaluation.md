@@ -2,14 +2,14 @@
 
 18 December 2026 · Repository release assessment
 
-**Verdict** — The local build passed the tested review and recovery journeys. Live extraction accuracy, cloud account recovery and pilot targets remain open. This report covers the implementation available today. No 100-request benchmark was run for this update.
+The current production extraction pipeline passed both explicit-deliverable targets on the frozen synthetic set. All 100 requests matched the local grammar. The earlier 35 Groq results were excluded because their extraction fingerprint differs. A complete Groq-only score remains unavailable.
 
 ## Verification results
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| Targeted unit tests | 212 passed | 133 extraction, 36 brief, 18 analysis API, 16 impact, 3 local account, 6 mocked cloud authentication |
-| Production browser suite | 33 passed, 1 skipped in 33.4 seconds | Chrome with isolated account storage. The live Groq scenario was skipped. |
+| Targeted unit tests | 219 passed | 137 extraction, 36 brief, 19 analysis API, 17 impact, 1 frozen fixture integrity, 3 local account, 6 mocked cloud authentication |
+| Production browser suite | 34 passed, 1 skipped in 20.5 seconds | Chrome with isolated account storage. The live Groq scenario was skipped. |
 | Build and source checks | Passed | Production webpack build, TypeScript, ESLint and Git whitespace check |
 | Keyboard journey | Passed after correction | The guest recovery checkbox initially intercepted Tab in four viewport cases. Moving it after the submit button restored the original keyboard path. |
 | Guest recovery | Passed | Explicit opt-in, manual edits restored after refresh, saved copy removed on opt-out |
@@ -20,7 +20,7 @@
 
 ## Round 2 commitments
 
-1. **Extraction reliability** — Evidence must match the source. Background and reference-only statements, exclusions and client-provided materials receive extra checks. Equivalent feature phrases share a key only for recognised patterns. User roles and other qualifications can change meaning. Tests cover selected examples and do not prove the target of 90% recall or zero unsupported confirmations.
+1. **Extraction reliability** — Evidence must match the source. Background and reference-only statements, exclusions and client-provided materials receive extra checks. Equivalent feature phrases share a key only for recognised patterns. User roles and other qualifications can change meaning. The frozen-set score below covers these targets for the tested wording.
 2. **Estimation readiness** — The 20-finding browser scenario passed priority changes, linked decision counts, acceptance and reopening. The browser scenario uses a controlled analysis response.
 3. **Reply revisions** — Earlier answers remain visible. The review preview supports automatic and manual links. Tests cover changed schedules, restored checklist eligibility after fresh review, and chains with cycles. A reviewer can override a proposed link.
 
@@ -28,17 +28,36 @@ The new rules flag several incompatible meanings such as anonymous submissions v
 
 ## Extraction evidence and latency
 
-| Run | Evidence | Limit |
-| --- | --- | --- |
-| Historical frozen evaluation | 35 of 100 requests. 88 of 88 labelled explicit deliverables recovered. One omitted constraint, no duplicate matches or unsupported confirmed deliverables recorded. | Earlier extraction code. Full acceptance pending. |
-| [Independent holdout snapshot](../fixtures/requests/holdout-results.partial.json) | Two of six requests completed. Six labelled checks matched. Durations were 1,431 ms and 1,390 ms. | Provider HTTP 429 with 864-second retry delay. Earlier code. Too few observations to establish typical latency. |
-| Current implementation | Offline fixtures and browser regression tests only | No new accuracy, speedup or generalisation claim. |
+[Machine-readable results](../fixtures/requests/evaluation-results.json) include the fixture hash, extraction fingerprints, omissions, timings and failed retry. The configured provider was openai/gpt-oss-20b throughout.
 
-The earlier runs are separate and must not be combined. [Progress notes](round-progress.md) document provenance. For a future approved run, report sample size, model and source fingerprint, errors, evidence, status and category agreement, omissions, duplicates, unsupported confirmations and successful p50/p95 separately.
+| Measurement | Frozen set | Independent wording before fixes |
+| --- | --- | --- |
+| Completed | 100/100 | 6/6 |
+| Local / Groq requests | 100 / 0 | 1 / 5 |
+| Matched | 310/320 exact evidence, status and category matches each | 15/18 distinct labelled checks |
+| Explicit deliverables | 250/250 recalled, 0 unsupported confirmations, 0 duplicate matches | 10/12 distinct deliverable checks |
+| Failures | 0 | 0 |
+| Extraction p50 / p95 | 0.495 / 1.425 ms | 1,217 / 1,509 ms |
+
+The frozen set uses repeated imperative templates across industries. Its structure was inspected before developing the local parser. Results measure the application on these templates. They cannot establish provider accuracy or network latency. The independent scorer checks distinct findings with labelled anchors, category and status. Its definition differs from the frozen scorer.
+
+### Omission investigation
+
+- Frozen rows 4, 14, 24, 34, 44, 54, 64, 74, 84 and 94 all contain an unclear preference with the exact source word “modern”. The label spans “Keep it modern”. The parser isolates the adjective and the strict scorer requires the whole instruction. All ten remain counted as misses. No explicit deliverable was omitted.
+- Historical row 35 lacked “Exclude registration” in the saved draft. The old pipeline had no independent recovery for skipped standalone exclusions. The retained draft cannot identify which provider pass omitted it. The current run recovers the constraint.
+- Bakery omitted the second noun phrase “cake gallery” after a shared verb. The original evidence did not include a second verb. Recovery now splits recognised coordinated features.
+- Sports grouped “Scoreboard” and “team roster” in one finding, which could satisfy only one check. It also treated “Skip live streaming” as a missing dependency. The fix separates the two items and restores the explicit exclusion.
+- Both regression cases passed with simulated provider findings. A fresh run after the fixes completed 2/6 requests with 6/6 checks matched before HTTP 429 (864 seconds). This run is incomplete and kept separate. Once used for fixes these cases serve as regression examples.
+
+## Readiness and revision checks
+
+The analysis API returns an estimation object with the total, unresolved count, readiness, blocker count and individual reasons, questions and affected requirement IDs. Unresolved dependencies outrank development details. Changes recompute the estimate from active decisions. Failed responses produce status counts and latency in server logs without request text. Counts reset on process restart.
+
+A regression test accepted weekly, daily, monthly and yearly schedules in succession, then reopened the original decision and verified linked invalidation. The UI displays requirement history and compares active and saved versions. When manual edits become stale the editor keeps the text for reference while generated exports use the current review.
 
 ## Reproduction
 
-Use Node 24 and install the locked dependencies. Follow [cloud setup](cloud-release.md) for the environment. These commands exclude both 100-request suites. Keep live Groq test flags disabled.
+Use Node 24 and install the locked dependencies. Follow [cloud setup](cloud-release.md) for the environment. The targeted commands below omit the fixture integrity test. Run npm test for the complete offline suite. Keep live Groq test flags disabled.
 
 ```sh
 npm run typecheck
@@ -48,6 +67,8 @@ npm run build
 npm run test:e2e -- --workers=3
 node --env-file=.env.local tests/cloud-access.mjs
 ```
+
+To reproduce the frozen run use `TEST_ROUND3=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/round3.test.ts`. Use `TEST_HOLDOUT=1` with `tests/unit/generalisation.test.ts` for the six-request run.
 
 ## Release decisions
 

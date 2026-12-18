@@ -2,7 +2,7 @@
 
 import { diffWordsWithSpace } from "diff";
 import { Fragment, useState } from "react";
-import { automaticLinks, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
+import { recordChange, automaticLinks, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
 
 function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
   const spans = [...piece.evidence].sort((a,b) => a.start-b.start);
@@ -71,7 +71,7 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
   const automatic=automaticLinks(piece,pieces);
   const warnings=revisionWarnings(piece,value);
   const [ack, setAck] = useState(false);
-  const pending = reply && /\b(?:undecided|not sure|not decided|haven[’']t decided|tbd|to be confirmed|don[’']t know)\b/i.test(reply.text);
+  const pending = reply && /\b(?:undecided|pending approval|awaiting access|waiting for approval|not yet available|not sure|not decided|haven[’']t decided|tbd|to be confirmed|don[’']t know)\b/i.test(reply.text);
   const conflict = piece.conflict || (reply && (piece.evidence.some(e => /\b(no|not|only|must|never|without|exclude|omit|disable|add|include|enable)\b|\d/i.test(e.quote)) || !!piece.deliverable || !!fork ||
     /\b(no|never|instead|exclude|omit|without|cancel|remove|not)\b/i.test(reply.text)));
   const question = piece.question || "What should change about " + piece.name + "?";
@@ -126,6 +126,12 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
           </>}
         </div>)}</div>
     </fieldset>}
+    {!!piece.versions?.length && <details>
+      <summary>Requirement history ({piece.versions.length})</summary>
+      {piece.versions.map((v,i)=><p key={i}><b>{i+1} · {v.change}</b>
+        {v.previous && v.previous!==v.wording && <><br/>Previous · {v.previous}</>}
+        <br/>{v.wording}</p>)}
+    </details>}
     {!!piece.history?.length && <section aria-label="Reply history">
       <h3>Earlier replies</h3>
       {piece.history.map((old,i) => <p key={i}><b>Version {i+1} · {old.reviewed ? "Accepted" : "Unresolved"}</b><br/>{old.question}<br/>{old.text}
@@ -281,7 +287,7 @@ export default function Assembly({ project, answers, selected: active, select, c
           const item: Piece = {key:crypto.randomUUID(), name, type:"missing", deliverable:true,
             question:"Should the scope include “"+name+"”? Please confirm the work required.",
             why:"Added during review. Confirm the scope with the client.", evidence:[]};
-          changeFindings([...pieces,item],dismissed);
+          changeFindings([...pieces,recordChange(item,"Added")],dismissed);
           form.reset();
           form.closest("details")?.removeAttribute("open");
           reveal(item);
@@ -292,7 +298,7 @@ export default function Assembly({ project, answers, selected: active, select, c
       </details>
       {!!dismissed.length && <details><summary>Dismissed ({dismissed.length})</summary>
         {dismissed.map(item=><button className="outline" key={item.key} onClick={()=>{
-          changeFindings([...pieces,item],dismissed.filter(p=>p.key!==item.key));
+          changeFindings([...pieces,recordChange(item,"Added")],dismissed.filter(p=>p.key!==item.key));
           reveal(item);
         }}>Restore {item.name}</button>)}
       </details>}
@@ -344,7 +350,7 @@ export default function Assembly({ project, answers, selected: active, select, c
           <Inspector key={selected} pieces={project.pieces} piece={piece} update={update}/>
         </div>
         <button className="link" onClick={()=>{
-          changeFindings(pieces.filter(p=>p.key!==selected),[...dismissed,piece]);
+          changeFindings(pieces.filter(p=>p.key!==selected),[...dismissed,recordChange(piece,"Removed")]);
           setFilter("All");
         }}>Dismiss this finding</button>
         <div className="queue">

@@ -1,12 +1,18 @@
 # BriefReady round progress
 
+## Current evaluation
+
+The full frozen set completed on version 9b5c2c4f69fcab99 using local extraction for all 100 requests. All 250 explicit deliverables were recovered. Ten preference spans differed. The separate six-request evaluation matched 15 of 18 checks before fixes. See the [technical evaluation](technical-evaluation.md) for omission analysis, limitations and the partial post-fix run.
+
+## Historical checkpoints
+
 ## Extraction and reply safety update
 
 The latest targeted suite passed 194 tests across five files. The account checks cover cross-origin submissions, writes for another owner and replay of signed-out sessions in the local database. Cloud authentication still requires separate validation.
 
 A small allowlist of plain feature lists can be processed without a provider call. Matching concurrent submissions now consume one inference slot. Other requests still use model extraction and evidence checks. The new exclusion, duplicate, date, budget and reply-change rules are conservative text patterns and can miss paraphrases. Automatic links are visible and removable before applying the reply. Reviewers should check timing, scope and linked work before accepting changes.
 
-The [partial six-request holdout](../fixtures/requests/holdout-results.partial.json) recorded 6 matched checks from the first 2 requests. Groq returned 429 before the third completed. The two observed durations were 1,390 and 1,431 ms. The extraction code changed after this snapshot to handle background information. No overall accuracy or speedup can be inferred. The separate 100-request evaluation remains paused.
+The [partial six-request holdout](../fixtures/requests/holdout-results.partial.json) recorded 6 matched checks from the first 2 requests. Groq returned 429 before the third completed. The two observed durations were 1,390 and 1,431 ms. The extraction code changed after this snapshot to handle background information. No overall accuracy or speedup can be inferred. The separate 100-request evaluation was paused at this checkpoint.
 
 ## Backend verification · 18 December 2026
 

@@ -17,7 +17,7 @@ function titledVersion(version:Snapshot, title:string) {
   const project = {...version.project,title};
   const replies = Object.fromEntries(project.pieces.flatMap(piece =>
     piece.reply?.reviewed ? [[piece.key,piece.reply.text]] : []));
-  return {...version,project,draft:version.manual ?? compose(project,replies),
+  return {...version,project,draft:version.stale ? compose(project,replies) : version.manual ?? compose(project,replies),
     revision:crypto.randomUUID(),created:Date.now()};
 }
 
@@ -205,7 +205,7 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
   const list = checklist(pieces);
   const eligible = pieces.filter(p => candidate(p));
   const selectedDeliverables = eligible.filter(p => p.reviewed);
-  const draft = String(manual ?? (project ? compose(project,answers) : ""));
+  const draft = String(stale && project ? compose(project,answers) : manual ?? (project ? compose(project,answers) : ""));
   const latest = useMemo(()=>{
     const seen = new Set<string>();
     return versions.filter(version=>{
@@ -491,7 +491,7 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
         {pieces.length ? <div className="briefProgress">
           <progress aria-label="Decisions covered" value={pieces.length-open.length} max={pieces.length}/>
           <span>{pieces.length-open.length} of {pieces.length} decisions covered</span>
-          <b>{readiness(open)}</b>
+          <b>{pieces.length ? readiness(open) : "No active decisions"}</b>
           <strong>{blockerProgress(open)}</strong>
           {open.length > 0 && <button className="link" onClick={() => { setSelected(open[0].key); navigate("Review"); }}>
             Review {open.length} open decision{open.length === 1 ? "" : "s"} →
@@ -536,8 +536,8 @@ function ProjectSession({ guest, cloud, initialDemo, reset, versions, save, name
         if (briefHeadings.includes(line)) return <h2 key={i}>{line}</h2>;
         return <div key={i}>{line.split(/(To be confirmed)/g).map((part,j) => part === "To be confirmed" ? <mark key={j} className="active">{part}</mark> : part)}</div>;
       })}</article>
-      {!preview && <textarea id="brief" ref={editor} value={draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}</div>
-      <div className="actions flex briefactions"><span role="status">{notice || (stale ? "Review changed. Rebuild from review to update your edited draft." : "")}</span>
+      {!preview && <textarea id="brief" ref={editor} value={manual ?? draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}</div>
+      <div className="actions flex briefactions"><span role="status">{notice || (stale ? "Review changed. Preview and exports use the current review until you rebuild your edited draft." : "")}</span>
       <div>{hasReview && <button className="outline" onClick={regenerate}>Rebuild from review</button>}<button className="primary" onClick={() => copy("brief")}>{copied === "brief" ? "Brief copied" : "Copy brief ↗"}</button></div></div>
       {pieces.length > 0 && <section className="paper reviewtools checklist">
         <div className="flex checklistHeading">
@@ -774,6 +774,18 @@ function VersionProgress({version,versions}:{version:Snapshot;versions:Snapshot[
 }
 
 function ScopeChanges({before,after,draft}:{before:Snapshot;after:Project;draft:string}) {
+  const previous=new Map(before.project.pieces.map(p=>[p.key,p]));
+  const currentIds=new Set(after.pieces.map(p=>p.key));
+  const wording=(p:Piece)=>p.reply?.text || p.edit || p.statement || p.question || p.name;
+  const changes=after.pieces.flatMap(p=>{
+    const prior=previous.get(p.key);
+    if(!prior) return ["Added · "+p.name];
+    if(wording(prior)!==wording(p) || prior.type!==p.type || prior.reply?.reviewed!==p.reply?.reviewed ||
+      prior.question!==p.question || prior.conflict!==p.conflict)
+      return ["Modified · "+p.name+" · "+wording(prior)+" → "+wording(p)];
+    return [];
+  });
+  for(const p of before.project.pieces) if(!currentIds.has(p.key)) changes.push("Removed · "+p.name);
   const initial = new Set(before.project.pieces.map(candidate).filter(Boolean));
   const current = new Set(after.pieces.map(candidate).filter(Boolean));
   const added = [...current].filter(item=>!initial.has(item));
@@ -786,9 +798,10 @@ function ScopeChanges({before,after,draft}:{before:Snapshot;after:Project;draft:
     {!!(added.length || removed.length || proposals.length) && <p className="scopeNotice">
       Review the estimate · {added.length} added · {removed.length} removed · {proposals.length} lines to check
     </p>}
+    {changes.map((change,i)=><p key={i}>{change}</p>)}
     {added.map(item=><p key={item}>New deliverable to estimate · {item}</p>)}
     {removed.map(item=><p key={item}>No longer eligible · {item}</p>)}
     {proposals.map((line,index)=><p key={index}>Possible extra work · {line}</p>)}
-    {!added.length && !removed.length && !proposals.length && <p>No additional work detected. Check the wording below.</p>}
+    {!changes.length && !added.length && !removed.length && !proposals.length && <p>No additional work detected. Check the wording below.</p>}
   </div>;
 }

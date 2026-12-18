@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { affectedKeys, revisionWarnings, suggestAffected, type Piece } from "../../src/features/review/project";
+import { estimation, checklist, compose, updatePieces, affectedKeys, revisionWarnings, suggestAffected, type Piece } from "../../src/features/review/project";
 
 it.each([
   ["Travel","Booking","Cancel the reservation."],
@@ -52,4 +52,27 @@ it("traces indirect dependants across cycles and respects exclusions",()=>{
 it.each([["Open to everyone","Staff only"],["Instant confirmation","Manual approval"],["Anonymous","Full name required"]])("detects changes from %s to %s",(old,value)=>{
   const piece:Piece={name:"Decision",key:"1",why:"",type:"confirmed",evidence:[],reply:{text:old,question:"How?",reviewed:true}};
   expect(revisionWarnings(piece,value)[0]).toContain("contradiction");
+});
+
+it("recalculates a linked estimate through three revisions and removes accepted work on reopening",()=>{
+  const source:Piece={key:"1",type:"missing",name:"Schedule",why:"",question:"When?",category:"dependency",development:true,evidence:[]};
+  const dependent:Piece={key:"2",name:"Digest",why:"",statement:"Add digest",deliverable:true,type:"confirmed",reviewed:true,
+    evidence:[{quote:"Digest depends on Schedule",start:0,end:26}]};
+  let pieces=[source,dependent];
+  expect(estimation(pieces,{}).blockers[0]).toMatchObject({requirementId:"1",category:"dependency",affectedIds:["2"]});
+  for(const text of ["Weekly","Daily","Monthly","Yearly"]) {
+    const reply={question:"When?",text,reviewed:false,affectedFindingIds:["1","2"]};
+    pieces=updatePieces(pieces,"1",{answerDraft:undefined,reply});
+    expect(estimation(pieces,{}).blockerCount).toBe(2);
+    expect(checklist(pieces)).toBe("");
+    pieces=updatePieces(pieces,"1",{reply:{...reply,reviewed:true}});
+    pieces=updatePieces(pieces,"2",{reply:{text:"Add digest",question:"What?",reviewed:true}});
+    expect(estimation(pieces,{"1":text,"2":"Add digest"}).ready).toBe(true);
+  }
+  expect(pieces[0].history?.map(r=>r.text)).toEqual(["Weekly","Daily","Monthly"]);
+  expect(pieces[0].versions?.filter(v=>v.change==="Accepted")).toHaveLength(4);
+  pieces=updatePieces(pieces,"1",{reply:undefined});
+  expect(pieces.every(p=>!p.reply && !p.reviewed)).toBe(true);
+  expect(compose({title:"Test",source:"",overview:"",demo:false,pieces},{})).not.toContain("Yearly");
+  expect(estimation(pieces,{}).ready).toBe(false);
 });

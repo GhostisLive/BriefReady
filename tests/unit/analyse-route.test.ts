@@ -170,3 +170,14 @@ it("shares concurrent repeats, releases failed work and rejects broken UTF-8",as
   bytes[9]=255;
   expect((await submit(new Request("http://localhost",{method:"POST",body:bytes}))).status).toBe(400);
 });
+
+it("returns machine-readable requirement blockers for a structured request",async()=>{
+  vi.resetModules();
+  vi.stubEnv("GROQ_API_KEY","test");
+  const {POST:submit}=await import("../../src/app/api/analyse/route");
+  const result=await submit(request(JSON.stringify({text:"Add the team directory. Deliver soon."})));
+  const {estimation,findings}=await result.json();
+  expect(estimation).toMatchObject({ready:false,blockerCount:1});
+  expect(estimation.blockers[0]).toMatchObject({category:"timing",requirementId:findings.find((f:{category:string})=>f.category==="timing").id});
+  expect(estimation.blockers[0].reason).toMatch(/schedule/);
+});

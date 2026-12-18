@@ -1,0 +1,175 @@
+{
+  "frozen": {
+    "version": "9b5c2c4f69fcab99",
+    "hash": "deae11db60b3ba5d5e90398bdc9250e4d0be8f6acb18e06b25d6cd030f5c57ae",
+    "model": "openai/gpt-oss-20b",
+    "requests": 100,
+    "providerRequests": 0,
+    "total": 320,
+    "evidence": 310,
+    "status": 310,
+    "category": 310,
+    "recalled": 250,
+    "explicit": 250,
+    "recall": 1,
+    "failures": 0,
+    "errors": [],
+    "latencyMs": {
+      "samples": 100,
+      "p50": 0.495,
+      "p95": 1.425
+    },
+    "omissions": [
+      "4 Keep it modern",
+      "14 Keep it modern",
+      "24 Keep it modern",
+      "34 Keep it modern",
+      "44 Keep it modern",
+      "54 Keep it modern",
+      "64 Keep it modern",
+      "74 Keep it modern",
+      "84 Keep it modern",
+      "94 Keep it modern"
+    ],
+    "duplicates": [],
+    "unsupported": []
+  },
+  "holdout": {
+    "fingerprint": "92bff9fb63c3",
+    "model": "openai/gpt-oss-20b",
+    "matched": 15,
+    "total": 18,
+    "latencyMs": {
+      "p50": 1217,
+      "p95": 1509
+    },
+    "rows": [
+      {
+        "domain": "Planetarium",
+        "checks": [
+          "deliverable:star map",
+          "deliverable:telescope booking form",
+          "constraint:ticket sales"
+        ],
+        "missed": [],
+        "usage": {
+          "variant": "standard",
+          "tokens": 0,
+          "responses": 0
+        },
+        "elapsedMs": 23
+      },
+      {
+        "domain": "Recycling",
+        "checks": [
+          "deliverable:pickup calendar",
+          "deliverable:recycling guide",
+          "constraint:home deliveries"
+        ],
+        "missed": [],
+        "usage": {
+          "variant": "standard",
+          "tokens": 1953,
+          "responses": 2
+        },
+        "elapsedMs": 1509
+      },
+      {
+        "domain": "Bakery",
+        "checks": [
+          "deliverable:allergen chart",
+          "deliverable:cake gallery",
+          "constraint:online orders"
+        ],
+        "missed": [
+          "deliverable:cake gallery"
+        ],
+        "usage": {
+          "variant": "standard",
+          "tokens": 2057,
+          "responses": 2
+        },
+        "elapsedMs": 1436
+      },
+      {
+        "domain": "Port",
+        "checks": [
+          "deliverable:vessel tracker",
+          "deliverable:tide tables",
+          "constraint:freight quotes"
+        ],
+        "missed": [],
+        "usage": {
+          "variant": "standard",
+          "tokens": 2008,
+          "responses": 2
+        },
+        "elapsedMs": 1247
+      },
+      {
+        "domain": "Archive",
+        "checks": [
+          "deliverable:oral history index",
+          "deliverable:transcript search",
+          "constraint:public uploads"
+        ],
+        "missed": [],
+        "usage": {
+          "variant": "standard",
+          "tokens": 1992,
+          "responses": 2
+        },
+        "elapsedMs": 1158
+      },
+      {
+        "domain": "Sports",
+        "checks": [
+          "deliverable:scoreboard",
+          "deliverable:team roster",
+          "constraint:live streaming"
+        ],
+        "missed": [
+          "deliverable:team roster",
+          "constraint:live streaming"
+        ],
+        "usage": {
+          "variant": "standard",
+          "tokens": 1910,
+          "responses": 2
+        },
+        "elapsedMs": 1217
+      }
+    ]
+  },
+  "postFix": {
+    "fingerprint": "8d9066546fc6",
+    "model": "openai/gpt-oss-20b",
+    "expected": 6,
+    "completed": 2,
+    "failures": 0,
+    "checks": 6,
+    "missed": 0,
+    "matchedFraction": 1,
+    "latencyMs": {
+      "samples": 2,
+      "p50": 25,
+      "p95": 1320
+    },
+    "interruption": {
+      "status": 429,
+      "retryAfter": 864
+    },
+    "domains": [
+      {
+        "domain": "Planetarium",
+        "missed": [],
+        "elapsedMs": 25
+      },
+      {
+        "domain": "Recycling",
+        "missed": [],
+        "elapsedMs": 1320
+      }
+    ]
+  }
+}
