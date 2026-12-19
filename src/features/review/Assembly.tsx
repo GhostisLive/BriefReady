@@ -304,7 +304,7 @@ export default function Assembly({ project, answers, selected: active, select, c
         </div>
         <p>{!pieces.length ? "Add or restore a requirement to begin." : open && !blockers.length ? "You can estimate now. Review the remaining details before starting work." : open ? open+" of "+pieces.length+" decisions still need clarification." : "All decisions are covered. Check the brief before sharing it."}</p>
       </div>
-      <div className="reviewNext" role="group" aria-label="Recommended next step">
+      <div className="reviewNext" data-long={!!next && next.name.length>32} role="group" aria-label="Recommended next step">
         {next && <button className="primary" onClick={() => reveal(next)}>{next.reply ? "Check reply" : "Review next"} · {next.name} →</button>}
         <button className={next ? "outline" : "primary"} onClick={brief}>Open project brief →</button>
       </div>
@@ -357,11 +357,14 @@ export default function Assembly({ project, answers, selected: active, select, c
     <div className="filters" role="group" aria-label="Filter decisions">
       {filters.map(label=>{
         const count=pieces.filter(p=>matches(p,label)).length;
-        return count || filter===label ? <button key={label} aria-pressed={filter===label} onClick={()=>setFilter(label)}>{label} <b>{count}</b></button> : null;
+        return count || filter===label ? <button key={label} aria-controls="decision-board" aria-pressed={filter===label} onClick={()=>setFilter(label)}>{label} <b>{count}</b></button> : null;
       })}
     </div>
     <div className="layout">
       <section id="decision-board" tabIndex={-1}>
+        <span className="reviewAnnouncement" aria-live="polite" aria-atomic="true">
+          {filter} · {visible.length} matching {visible.length===1 ? "decision" : "decisions"}{piece ? ". Selected " + piece.name : ""}
+        </span>
         <div className="flex boardlabel">
           <h2>Project decisions</h2>
           <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length || 1}/>

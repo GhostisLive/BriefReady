@@ -110,3 +110,27 @@ test.describe("Touch navigation between Brief and Review",()=>{
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
 });
+
+test.describe("Phone review filters",()=>{
+  test.use({isMobile:true,hasTouch:true});
+  test("show the full next action and announce the selected filter",async({page})=>{
+    await page.goto("/");
+    await page.locator(".tryClinic").tap();
+    await page.locator(".submit").tap();
+    const filters=page.getByLabel("Filter decisions");
+    await expect(filters).toBeVisible();
+    for (const width of [320,375,430]) {
+      await page.setViewportSize({width,height:800});
+      expect(await filters.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+      expect(await page.locator(".reviewNext button").evaluateAll(buttons=>
+        buttons.every(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight && el.clientHeight>=42)
+      )).toBe(true);
+      await filters.getByRole("button",{name:/^Scope Fork/}).tap();
+      await expect(page.locator(".reviewAnnouncement")).toContainText("1 matching decision. Selected Appointment booking");
+      await filters.getByRole("button",{name:/^Missing/}).tap();
+      await expect(page.locator(".reviewAnnouncement")).toContainText("Selected Launch date");
+      await expect(page.locator("#inspector")).toHaveAccessibleName("Launch date");
+      await filters.getByRole("button",{name:/^All/}).tap();
+    }
+  });
+});

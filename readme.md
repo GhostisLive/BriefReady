@@ -132,9 +132,9 @@ The app can process some structured requests locally. Other live requests send t
 
 ## Verification
 
-The [Round 3 release checks](docs/technical-evaluation.md) recorded 219 passing unit tests. The local production build passed. Chrome passed 59 checks on the first run and the remaining desktop capture on retry after a file write error. The opt-in live Groq test was skipped.
+The [Round 3 release checks](docs/technical-evaluation.md) recorded 219 passing unit tests. The local production build passed. Chrome passed 61 checks with screenshot capture and the virtual screen reader enabled. The opt-in live Groq test was skipped.
 
-The [navigation checks](tests/e2e/navigation.spec.ts) cover keyboard operation, an emulated phone keyboard viewport, touch navigation from Brief to Review and a virtual screen reader. Physical phones, native screen readers and unfamiliar-user sessions remain unverified.
+The [navigation checks](tests/e2e/navigation.spec.ts) cover keyboard operation, an emulated phone keyboard viewport, touch navigation from Brief to Review and a virtual screen reader. At 320, 375 and 430 px they check that the next action fits, filters are visible without horizontal scrolling and filter changes update the screen-reader announcement. Physical phones, native screen readers and unfamiliar-user sessions remain unverified.
 
 ```sh
 npm run lint
