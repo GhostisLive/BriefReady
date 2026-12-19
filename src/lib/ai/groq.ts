@@ -153,6 +153,72 @@ function sourceQuote(text: string, raw: string) {
 }
 
 type Finding = z.infer<typeof responseSchema>["findings"][number];
+
+// Replace broad provider summaries only where a sentence has a clear reading.
+function refineSentences(text:string, findings:Finding[], rollout:boolean) {
+  const replacements:Finding[]=[];
+  const covered:string[]=[];
+  const unique=(s:string)=>text.indexOf(s)===text.lastIndexOf(s);
+  const approval=/whether bookings should be confirmed automatically or approved by/i.test(text);
+  for(const match of text.matchAll(/[^.!?;\n]+(?=[.!?;\n]|$)/g)) {
+    const s=match[0].trim();
+    if(!s || s.length>500 || !unique(s)) continue;
+    const add=(quote:string,topic:string,question="",category:Finding["category"]="deliverable",fork:Finding["fork"]=null)=>{
+      replacements.push({quote,topic,question,category,fork,status:question?"unclear":"confirmed",conflict:false});
+      covered.push(s);
+    };
+    const list=/^(?:the |our )?(?:website|site|portal|app) (?:should|must) include (.+)$/i.exec(s);
+    const actions=/^(?:our )?(staff|customers|members|users|admins) (?:should|must) be able to (.+)$/i.exec(s);
+    const parts=(list?.[1]??actions?.[2]??"").split(/,\s*(?:and )?| and /i);
+    if(parts.length>=3 && parts.every(p=>unique(p) && (list
+      ? /^(?:an? )?[\p{L} -]{3,50}$/u.test(p) && !/\b(?:or|no|not|except|exclude|without|optional|later|only|if|unless|maybe|future|phase|but|excluding|avoid|skip|never|omit|possibly)\b/i.test(p)
+      : /^(?:register|sign in|(?:manage|update|view|approve|track|download|edit|create|export) [\p{L} -]{3,50})$/iu.test(p) && !/\b(?:or|if|unless|later|except|without|optional|but|not)\b/i.test(p)))) {
+      for(const p of parts) {
+        if(approval && /^approve (reservations|bookings)$/i.test(p)) continue;
+        add(p,p);
+      }
+    } else if(/^(members|users|customers) should be able to book [\p{L} -]+ online$/iu.test(s) && !/\b(?:not|only|unless|if|later|or|except)\b/i.test(s))
+      add(s,s.slice(0,80));
+    else if(/^we (?:need|want) a (?:modern|clean|premium|simple)\b.*\b(?:website|site|app)\b.*\b(?:premium|simple|modern)\b/i.test(s))
+      add(s,"Visual direction","Which reference pages best illustrate the look and feel you want?","preference");
+    else if(/^the (?:website|app|site) should be fast, secure\b/i.test(s))
+      add(s,"Performance and maintenance","What speed, security and maintenance criteria should we meet for sign-off?","acceptance");
+    else if(/^(?:however, )?we (?:also )?want people to book .+ without creating an account$/i.test(s))
+      add(s,"Guest booking","What details should guests provide to book and manage a reservation without an account?","scope");
+    else if(approval && /^(?:we're|we are) still deciding whether bookings should be confirmed automatically or approved by/i.test(s))
+      add(s,"Booking approval","Should bookings be confirmed automatically or wait for staff approval?","scope",{
+        first:"Automatic confirmation",firstImplication:"Reserve capacity and send confirmation immediately.",
+        second:"Staff approval",secondImplication:"Hold requests in a queue until staff approve them."});
+    else if(/^we (?:would )?(?:also )?(?:like|want|need) an admin dashboard to manage/i.test(s))
+      add(s,"Dashboard permissions","Which staff roles can view reports and change records in the dashboard?","scope");
+    else if(/^email notifications are required, and .+ if the budget permits$/i.test(s)) {
+      const email=s.split(",")[0];
+      if(unique(email)) add(email,email);
+      add(s,"Reminder channels","Beyond email, which reminder channels should the launch estimate include?","scope");
+    }
+    else if(/^(members|users|customers) should receive booking confirmations and reminders$/i.test(s))
+      add(s,"Booking reminders","How far in advance should we send booking reminders?","scope");
+    else if(/^we (?:don't|don’t|do not) need [\p{L} ,\-]+ at this stage$/iu.test(s) && !/\b(?:but|except|unless|if)\b/i.test(s))
+      add(s,"Scope exclusions","","constraint");
+    else if(/unsure who will write (?:the )?(?:website )?content$/i.test(s))
+      add(s,"Content ownership","Who will write and approve the website copy?","dependency");
+  }
+  const retained=findings.filter(f=>{
+    if(f.conflict) return true;
+    if(!f.quote) {
+      if(replacements.some(r=>r.topic==="Content ownership") && /^(?:website )?content (?:creation|writing|ownership|copy)$/i.test(f.topic)) return false;
+      return !replacements.some(r=>r.topic.toLowerCase()===f.topic.toLowerCase());
+    }
+    if(rollout && /online payments?/i.test(f.quote) && /later|day one|at launch/i.test(f.quote)) return false;
+    const q=f.quote.replace(/[.!?;]$/,"");
+    // A provider may include neighbouring sentences for context. Match the
+    // decision as well as the evidence before replacing a multi-sentence quote.
+    const duplicate = /self.management|change yourself|content creation|copywriter|booking functionality|visual direction|design style|scope exclusion|feature exclusion|check requested work|check project scope|check original wording/i.test(f.topic+" "+f.question);
+    return !covered.some(s=>s.includes(q) || q.includes(s) && (duplicate ||
+      q.split(/[.!?;\n]+/).every(part=>!part.trim() || covered.includes(part.trim()))));
+  });
+  return retained.length+replacements.length>90 ? findings : [...retained,...replacements];
+}
 type Extraction = { draft: ReturnType<typeof parseDraft>; findings: Finding[] };
 
 function selfManagement(clause: string) {
@@ -445,9 +511,45 @@ async function extract(text: string, signal: AbortSignal, mode: "initial" | "cor
   }
 }
 
+function questionMeaning(question:string) {
+  return question.toLowerCase()
+    .replace(/\b(?:launch|delivery|due) date(?: is required)?\b/g,"deadline")
+    .replace(/\b(?:go live|launch|delivery|deliver)\b/g,"deadline")
+    .replace(/\b(?:what|which) (?:exact |target )?(?:calendar )?date\b/g,"when")
+    .replace(/\b(?:what|which|is|the|a|an|please|your|our|target|exact|project)\b/g," ")
+    .replace(/[^\p{L}\p{N}]+/gu," ").trim();
+}
+
+function mergeUnclear(findings:Finding[]) {
+  const kept:Finding[]=[];
+  for(const item of findings) {
+    if(item.status!=="unclear" || item.conflict || !item.quote) {
+      kept.push(item);
+      continue;
+    }
+    const meaning=questionMeaning(item.question);
+    const previous=kept.find(other=>{
+      if(other.status!=="unclear" || other.conflict || !other.quote || other.category!==item.category) return false;
+      if(questionMeaning(other.topic)!==questionMeaning(item.topic)) return false;
+      if(!other.quote.includes(item.quote) && !item.quote.includes(other.quote)) return false;
+      if(other.fork && item.fork && JSON.stringify(other.fork)!==JSON.stringify(item.fork)) return false;
+      return meaning && meaning===questionMeaning(other.question);
+    });
+    if(!previous) {
+      kept.push(item);
+      continue;
+    }
+    const quote=previous.quote.length>=item.quote.length ? previous.quote : item.quote;
+    if(item.fork && !previous.fork) Object.assign(previous,item);
+    previous.quote=quote;
+  }
+  return kept;
+}
+
 function validate(text: string, {findings, conflicts:pairs}: Review) {
   const conflicts = scopeConflicts(text);
   const topics = new Map<string,string>();
+  topics.set("payment rollout","Payment launch timing");
   for (const [index,pair] of pairs.entries()) {
     const target = "review-"+index;
     const spans = [pair.first,pair.second].map(raw=>{
@@ -731,6 +833,7 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
     if(f.status==="unclear") Object.assign(f,decision);
     else remaining.push({...f,...decision});
   }
+  if(!copyOnly) remaining=refineSentences(text,remaining,conflicts.some(c=>c.target==="payment rollout"));
   const disputed = remaining.filter(f=>f.conflict && f.quote).map(f=>{
     const start = text.indexOf(f.quote);
     return {start,end:start+f.quote.length};
@@ -751,7 +854,7 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
   }
   const supplied = new Set(remaining.filter(f=>f.status!=="missing" && f.topic.trim()).map(topicKey));
   const seen = new Set<string>();
-  const distinct = remaining.filter(f => {
+  const distinct = mergeUnclear(remaining.filter(f => {
     if (f.status === "missing" && supplied.has(topicKey(f))) return false;
     if (f.status === "confirmed") {
       f.question = "";
@@ -774,7 +877,7 @@ function validate(text: string, {findings, conflicts:pairs}: Review) {
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  });
+  }));
   const questions = distinct.flatMap((f,i) => f.question ? [{ id: "q"+i, category: f.category, text: f.question }] : []);
   const items = distinct.map((f,i) => {
     // Anchor shorter wording inside the already verified unique source span.

@@ -4,6 +4,43 @@ import { exportBrief } from "../../src/lib/domain/brief";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("separates features, guest access, approval and payment revisions from broad summaries",async()=>{
+  const parts=[
+    "The website should include a homepage, trainer profiles and a contact form.",
+    "Customers should be able to register, sign in and view their booking history.",
+    "We also want people to book classes without creating an account.",
+    "We're still deciding whether bookings should be confirmed automatically or approved by staff.",
+    "We thought we could handle payments offline and introduce online payments later.",
+    "Actually, our management now wants online payments available from day one.",
+    "We need a modern, clean website that feels premium.",
+    "The website should be fast, secure and easy to maintain.",
+    "We would also like an admin dashboard to manage everything.",
+    "Email notifications are required, and SMS would be nice if the budget permits."
+  ];
+  provider(parts.map(explicit));
+  const d=await analyse(parts.join(" "));
+  const confirmed=d.findings.filter(f=>f.status==="confirmed").map(f=>f.statement);
+  expect(confirmed).toEqual(expect.arrayContaining(["a homepage","trainer profiles","a contact form","register","sign in","view their booking history","Email notifications are required"]));
+  for(const topic of ["Guest booking","Booking approval","Visual direction","Dashboard permissions","Performance and maintenance","Reminder channels"])
+    expect(d.findings.filter(f=>f.topic===topic && f.status==="unclear")).toHaveLength(1);
+  expect(d.findings.find(f=>f.topic==="Payment launch timing")?.evidence).toHaveLength(2);
+});
+
+it("merges repeated unclear questions and keeps separate decisions on the same quote",async()=>{
+  const text="We want the catalogue online soon.";
+  const timing={...explicit(text),category:"timing",status:"unclear"};
+  provider([
+    {...timing,topic:"Launch",quote:"soon",question:"What is the launch date?"},
+    {...timing,topic:"Delivery",question:"What is your delivery date?"},
+    {...timing,topic:"Launch time",question:"Which time zone should we use?"}
+  ]);
+  const draft=await analyse(text);
+  const unclear=draft.findings.filter(f=>f.status==="unclear" && f.category==="timing");
+  expect(unclear).toHaveLength(2);
+  expect(unclear[0].evidence[0].quote).toBe(text);
+  expect(draft.questions.some(q=>q.text.includes("time zone"))).toBe(true);
+});
+
 it("asks about currency and relative dates without inventing numbers",async()=>{
   const parts=["We need a store.","Budget is 20k.","Ship within two weeks."];
   provider(parts.map(explicit));

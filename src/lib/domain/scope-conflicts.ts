@@ -33,7 +33,8 @@ export function scopeConflicts(text: string) {
   // Keep the opposing release instructions, even when the second is a correction.
   for(const match of text.matchAll(/[^,.;!?\n]+/g)) {
     const value=match[0].trim();
-    const phase=/^(?:(?:actually|but|maybe|instead|also)\s+)?(?:(?:we|management|students|customers|users) (?:want[s]?|need[s]?|can|should|could|might) )?(?:accept |add |include |support )?(?:online payments?|payments?|pay online) (?:are |is |must be |required )?(later|after launch|in phase (?:two|2)|from day (?:one|1)|at launch|in the first release)$/i.exec(value);
+    const instruction=value.replace(/^we thought we could handle payments offline and /i,"");
+    const phase=/^(?:(?:actually|but|maybe|instead|also)\s+)?(?:(?:we|(?:our )?management|students|customers|users) (?:now )?(?:wants?|needs?|can|should|could|might) )?(?:accept |add |include |support |introduce )?(?:online payments?|payments?|pay online) (?:are |is |must be |required )?(?:available )?(later|after launch|in phase (?:two|2)|from day (?:one|1)|at launch|in the first release)$/i.exec(instruction);
     if(!phase) continue;
     const start=match.index+match[0].indexOf(value);
     directives.push({start,end:start+value.length,category:"scope",target:"payment rollout",

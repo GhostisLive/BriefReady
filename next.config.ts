@@ -11,7 +11,10 @@ if (process.env.VERCEL_ENV === "production") {
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/*": ["./fixtures/requests/**/*.jsonl"],
+    "/": ["./fixtures/requests/round3.jsonl"],
+  },
+  outputFileTracingExcludes: {
+    "/api/**": ["./fixtures/**"],
   },
 };
 
