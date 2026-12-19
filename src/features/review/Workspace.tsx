@@ -4,7 +4,7 @@ import { ActionMark } from "./ActionMark";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirmation } from "./Confirmation";
 import Account, { AccountError, accountAction } from "./Account";
-import { ActionIcon, LibraryFilters, LibraryTitle, SavedTime } from "./Library";
+import { ActionIcon, FolderArt, LibraryFilters, LibraryTitle, SavedTime } from "./Library";
 import Assembly from "./Assembly";
 import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions, projectProgress, readiness, blockerProgress, priorities } from "./project";
 
@@ -169,6 +169,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
   const [projectId,setProjectId] = useState("");
   const [search,setSearch] = useState("");
   const [sort,setSort] = useState("Last updated");
+  const [historyId,setHistoryId] = useState("");
   const [filter,setFilter] = useState("Active");
   const [undo,setUndo] = useState<Project|null>(null);
 
@@ -273,7 +274,18 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
     });
   },[versions]);
   const active = latest.find(version=>version.id===projectId);
-  const visible = (filter==="History" ? history : latest).filter(version=>{
+  const inHistory=filter==="History";
+  const revisionsByProject=useMemo(()=>{
+    const groups=new Map<string,Snapshot[]>();
+    for(const version of history) {
+      const group=groups.get(version.id) ?? [];
+      group.push(version);
+      groups.set(version.id,group);
+    }
+    return groups;
+  },[history]);
+  const visible = (inHistory ? history : latest).filter(version=>{
+    if(inHistory && historyId && version.id!==historyId) return false;
     if (filter!=="History" && version.archived!==(filter==="Archived")) return false;
     const query = search.trim().toLowerCase();
     if (!query) return true;
@@ -491,6 +503,10 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
     setStale(false);
     notify("Brief regenerated.");
   }
+  function changeTheme(next:boolean) {
+    document.documentElement.classList.toggle("dark",next);
+    setDark(next);
+  }
   const newProject = <button className={library ? "primary newProject" : "primary resetProject"} disabled={busy} onClick={async () => {
       if ((!library || unsaved) && !await ask({
         title:"Start a new project?",
@@ -514,10 +530,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
     <nav className="nav" aria-label="Project workflow">{(["Request","Review","Brief"] as const).map(s =>
       <button key={s} aria-current={!library && s === screen ? "page" : undefined} disabled={busy || (s === "Review" && !hasReview) || (!project && s !== "Request")} className={!library && s === screen ? "active" : ""} onClick={() => navigate(s)}>{s}</button>)}</nav>
     <div className="headerActions">
-      <button className="outline themeToggle" aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-pressed={dark} onClick={()=>{
-        document.documentElement.classList.toggle("dark",!dark);
-        setDark(!dark);
-      }}>
+      <button className="outline themeToggle" aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} aria-pressed={dark} onClick={()=>changeTheme(!dark)}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           {dark ? <>
             <circle cx="12" cy="12" r="4"/>
@@ -527,7 +540,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
       </button>
       {name ? <button className="outline accountButton" aria-current={library ? "page" : undefined}
         disabled={busy} onClick={()=>setLibrary(true)}>My Projects</button> : null}
-      <Account unsaved={unsaved} onExit={()=>{intentionalExit.current=true; window.location.replace("/");}} cloud={cloud} key={name} name={name} setName={next=>{if(next) forgetGuest(); setName(next);}} busy={busy}/>
+      <Account dark={dark} changeTheme={changeTheme} openProjects={()=>setLibrary(true)} unsaved={unsaved} onExit={()=>{intentionalExit.current=true; window.location.replace("/");}} cloud={cloud} key={name} name={name} setName={next=>{if(next) forgetGuest(); setName(next);}} busy={busy}/>
     </div></header>
     <main tabIndex={-1} aria-label={library ? "Projects workspace" : screen} key={library ? "projects" : screen} className={library ? "body libraryPage" : "body"}>
     {(warning || barText) &&
@@ -773,12 +786,21 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         <span>Active projects save automatically. Save examples manually.</span>
         {project && <button className="outline" disabled={!edited || syncing || offline || expired || !!failedVersion} onClick={checkpoint}>Save current version</button>}
       </div>
-      <LibraryFilters label="Search projects" value={search} onSearch={setSearch}>
-        <label>Show<select value={filter} onChange={e=>setFilter(e.target.value)}><option>Active</option><option>Archived</option><option>History</option></select></label>
+      <div className="libraryTabs" role="group" aria-label="Project views">
+        {["Active","Archived","History"].map(view=><button key={view} aria-pressed={filter===view}
+          onClick={()=>{setFilter(view);setHistoryId("");setSort("Last updated");}}>
+          {view}<span aria-hidden="true">{view==="History"?history.length:latest.filter(v=>v.archived===(view==="Archived")).length}</span>
+        </button>)}
+      </div>
+      <LibraryFilters label={inHistory?"Search history":"Search projects"} value={search} onSearch={setSearch}>
+        {inHistory && <label>Project<select value={historyId} onChange={e=>setHistoryId(e.target.value)}>
+          <option value="">All projects</option>
+          {latest.map(v=><option key={v.id} value={v.id}>{v.project.title}{v.archived?" (archived)":""}</option>)}
+        </select></label>}
+        <label>Sort by<select value={sort} onChange={event=>setSort(event.target.value)}>
+          <option>Last updated</option><option>Name</option><option>Readiness</option>
+        </select></label>
       </LibraryFilters>
-      <label className="projectSort">Sort by<select value={sort} onChange={event=>setSort(event.target.value)}>
-        <option>Last updated</option><option>Name</option><option>Readiness</option>
-      </select></label>
       <p aria-live="polite">{saveNotice}</p>
       {!visible.length && <div className="libraryEmpty">
         <b>{search ? "No matching projects" : filter==="Archived" ? "No archived projects" : "No saved projects yet"}</b>
@@ -787,14 +809,23 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           <><p>Analyse a request or save an example to see it here.</p>
             <button className="outline" onClick={() => navigate("Request")}><ActionMark kind="brief"/>Go to request</button></>}
       </div>}
-      {visible.map(version => <article className="paper projectSheet" key={version.revision}>
+      <div className={inHistory?"historyStream":"projectGrid"}>
+      {visible.map(version => {
+        const revisions=revisionsByProject.get(version.id)!;
+        const index=revisions.indexOf(version);
+        const previous=revisions[index+1];
+        return <article className="projectSheet" key={version.revision}>
         <div className="libraryRow">
-          <h3 className="mono">{version.project.title}</h3>
+          {inHistory ? <span className="versionNumber">V{revisions.length-index}</span> :
+            <FolderArt id={version.id}/>}
+          <div className="projectName">
+            <h3>{version.project.title}</h3>
+            <small>{inHistory ? revisionChange(version,previous) : version.project.demo ? "Example" : "Client request"} · <SavedTime created={version.created}/></small>
+          </div>
           <span className="projectStatus" data-ready={version.status==="Ready for review"}>{version.status==="1 open decisions" ? "1 open decision" : version.status}</span>
         </div>
-        <small>{version.project.demo ? "Example" : "Client request"} · <SavedTime created={version.created}/></small>
-        <VersionProgress version={version} versions={filter==="History" ? [version] : history}/>
-        <p>{version.project.source}</p>
+        {inHistory ? <details className="savedPreview"><summary>Preview saved brief</summary><p>{version.draft}</p></details> :
+          <><p className="projectExcerpt">{version.project.source}</p><VersionProgress version={version}/></>}
         <div className="libraryActions">
         <button className="primary" onClick={async () => {
           if ((project || input.trim()) && !await ask({title:"Open saved version?", message:unsaved ? "Opening this version will discard unsaved changes in your workspace." : "This version will replace the current project in your workspace.", action:"Open version", destructive:unsaved})) return;
@@ -812,7 +843,22 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           setFailed(false);
           navigate("Brief");
         }}><ActionIcon action="resume"/>Resume</button>
-        {filter!=="History" && <>
+        {project && <button className="outline compareAction" onClick={() => {
+          navigate("Brief");
+          setComparison(version);
+          requestAnimationFrame(()=>document.querySelector(".comparison")?.scrollIntoView({block:"start"}));
+        }}><ActionIcon action="compare"/>Compare with current</button>}
+        {!inHistory && <button className="link versionsLink" onClick={()=>{
+          setHistoryId(version.id);
+          setSearch("");
+          setFilter("History");
+          setSort("Last updated");
+          document.querySelector(".libraryHeading")?.scrollIntoView();
+        }}><ActionIcon action="history"/>{revisions.length} {revisions.length===1?"version":"versions"}</button>}
+        </div>
+        {!inHistory && <details className="manageProject">
+          <summary>Manage project</summary>
+          <div className="libraryActions">
           <button className="outline" onClick={()=>{
             setRenameId(version.id);
             setTitleInput(version.project.title);
@@ -822,19 +868,15 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           }}><ActionIcon action="rename"/>Rename</button>
           <button className="outline" disabled={syncing || offline || expired || !!failedVersion} onClick={()=>save({...titledVersion(version,version.project.title+" copy"),id:crypto.randomUUID(),archived:false})}><ActionIcon action="duplicate"/>Duplicate</button>
           <button className="outline" disabled={syncing || offline || expired || !!failedVersion} onClick={()=>save({...version,revision:crypto.randomUUID(),created:Date.now(),archived:!version.archived})}><ActionIcon action="archive"/>{version.archived ? "Unarchive" : "Archive"}</button>
-        </>}
-        {project && <button className="outline compareAction" onClick={() => {
-          navigate("Brief");
-          setComparison(version);
-          requestAnimationFrame(()=>document.querySelector(".comparison")?.scrollIntoView({block:"start"}));
-        }}><ActionIcon action="compare"/>Compare with current</button>}
         <button className="outline deleteProject" onClick={()=>{
           setTarget(latest.find(item=>item.id===version.id) ?? version);
           setDeleteError("");
           deleteDialog.current?.showModal();
         }}><ActionIcon action="delete"/>Delete</button>
-        </div>
-      </article>)}
+          </div>
+        </details>}
+      </article>})}
+      </div>
       <dialog ref={deleteDialog} className="accountPanel renameDialog" aria-labelledby="deleteTitle"
         onCancel={event=>{if (deleting) event.preventDefault();}} onClose={()=>setTarget(null)}>
         <h2 id="deleteTitle">Delete project?</h2>
@@ -938,25 +980,21 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
   </div>;
 }
 
-function VersionProgress({version,versions}:{version:Snapshot;versions:Snapshot[]}) {
+function revisionChange(item:Snapshot,previous?:Snapshot) {
+  if(!previous) return "First save";
+  if(previous.archived!==item.archived) return item.archived ? "Archived" : "Restored";
+  if(previous.project.title!==item.project.title) return "Renamed from "+previous.project.title;
+  if(previous.manual!==item.manual) return item.manual===null ? "Brief rebuilt" : "Brief edited";
+  if(previous.project.pieces.length!==item.project.pieces.length) return item.project.pieces.length>previous.project.pieces.length ? "Scope added" : "Scope removed";
+  return previous.draft!==item.draft ? "Brief updated" : "Review updated";
+}
+
+function VersionProgress({version}:{version:Snapshot}) {
   const {total,covered,blockers}=projectProgress(version.project);
-  const history=versions.filter(item=>item.id===version.id && item.created<=version.created);
-  return <>
-    {!!total && <div className="versionProgress">
-      <progress value={covered} max={total} aria-label="Decisions covered"/>
-      {covered}/{total} covered · {blockers} estimation blocker{blockers===1 ? "" : "s"}
-    </div>}
-    {history.length>1 && <details><summary>Revision timeline ({history.length})</summary>
-      <ol>{history.map((item,index)=>{
-        const previous=history[index+1];
-        const change = !previous ? "First save" :
-          previous.archived!==item.archived ? (item.archived ? "Archived" : "Restored") :
-          previous.project.title!==item.project.title ? "Renamed" :
-          previous.draft!==item.draft ? "Brief updated" : "Version saved";
-        return <li key={item.revision}><SavedTime created={item.created}/> · {change} · {item.status}</li>;
-      })}</ol>
-    </details>}
-  </>;
+  return total ? <div className="versionProgress">
+    <progress value={covered} max={total} aria-label="Decisions covered"/>
+    {covered}/{total} covered · {blockers} estimation blocker{blockers===1 ? "" : "s"}
+  </div> : null;
 }
 
 function ScopeChanges({before,after,draft}:{before:Snapshot;after:Project;draft:string}) {

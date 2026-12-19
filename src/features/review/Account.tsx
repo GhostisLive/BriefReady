@@ -39,7 +39,9 @@ function PasswordField({mode,cloud=false,error}:{cloud?:boolean;mode:"login"|"re
   </div>;
 }
 
-export default function Account({name,setName,busy,cloud,unsaved,onExit}:{onExit:()=>void;cloud:boolean;unsaved:boolean;
+export default function Account({name,setName,busy,cloud,unsaved,onExit,dark,changeTheme,openProjects}:{
+  dark:boolean;changeTheme:(dark:boolean)=>void;openProjects:()=>void;
+  onExit:()=>void;cloud:boolean;unsaved:boolean;
   name:string|null;setName:(name:string|null)=>void;busy:boolean;
 }) {
   const { ask, confirmation } = useConfirmation();
@@ -93,15 +95,37 @@ export default function Account({name,setName,busy,cloud,unsaved,onExit}:{onExit
       {panel ? <section>
         {panel === "Account settings" ? <>
           <div className="profileIdentity">
+            <svg aria-hidden="true" viewBox="0 0 250 118" preserveAspectRatio="xMaxYMax slice">
+              {dark ? <g fill="#ffebbc"><path d="M167 16a21 21 0 1 0 22 30 25 25 0 0 1-22-30Z"/>
+                <path d="m128 35 2 5 5 2-5 2-2 5-2-5-5-2 5-2zm81-22 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+              </g> : <circle cx="171" cy="45" r="24" fill="#ffd86c"/>}
+              <path d="M0 104Q60 40 116 64T250 42V118H0" fill={dark?"#655792":"#84aa87"}/>
+              <path d="M0 112Q70 100 143 77T250 87V118H0" fill={dark?"#443d72":"#447866"}/>
+              <path d="M0 118Q60 66 146 95T250 65V118Z" fill={dark?"#282645":"#1f5041"}/>
+              <path d="M167 118q48-15 9-23t7-13q-27 5 4 11t14 25" fill={dark?"#b7a9f6":"#f9db91"}/>
+              {[108,122,222,237].map((x,i)=><path key={x} transform={`translate(${x} ${i<2?92:85}) scale(${i%2?1.2:.8})`} d="M0-29-8-12h4l-7 12h22L4-12h4Z" fill={dark?"#232039":"#183e34"}/>)}
+            </svg>
             <span aria-hidden="true">{name?.[0].toUpperCase()}</span>
-            <div><strong>{name}</strong><p>{account.email || "No email on file"}</p></div>
+            <div><strong>{name}</strong><p>{account.email || "No email on file"}</p>
+              {account.email && <small>{account.verified ? "✓ Email verified" : "Email not verified"}</small>}
+            </div>
+          </div>
+          {!account.verified && account.email && <button className="link verifyLink" onClick={()=>{setMessage("");setCodeSent(false);setPanel("Verify email");}}>Verify email</button>}
+          <fieldset className="themeChoices">
+            <legend>Appearance</legend>
+            {[false,true].map(night=><button key={String(night)} type="button" aria-pressed={night===dark}
+              onClick={()=>changeTheme(night)}>
+              <span className={night?"themeSample night":"themeSample"} aria-hidden="true"><i/></span>
+              {night?"Dark":"Light"}
+            </button>)}
+          </fieldset>
+          <p className="themeNote">This tab only. New sessions start in light mode.</p>
+          <div className="settingsRow">
+            <div><b>Saved work</b><p>Requests, briefs and version history</p></div>
+            <button className="outline" onClick={()=>{modal.current?.close();openProjects();}}>My Projects</button>
           </div>
           <div className="settingsRow">
-            <div><b>Email verification</b><p>{account.verified ? "Verified" : "Unverified"}</p></div>
-            {!account.verified && account.email && <button className="primary" onClick={()=>{setMessage("");setCodeSent(false);setPanel("Verify email");}}>Verify email</button>}
-          </div>
-          <div className="settingsRow">
-            <div><b>Account deletion</b><p>Removes all saved projects and requests.</p></div>
+            <div><b>Account deletion</b><p>Permanently removes all saved work.</p></div>
             <button className="outline deleteProject" onClick={()=>{setMessage("");setPanel("Delete account");}}>Delete account</button>
           </div>
         </> : <form key={panel} onSubmit={event=>{
@@ -213,7 +237,7 @@ export default function Account({name,setName,busy,cloud,unsaved,onExit}:{onExit
           <button type="button" className="link" disabled={waiting} onClick={()=>switchForm(register ? "login" : "register")}>{register?"Back to sign in":"Create account"}</button>
         </div>
       </form>}
-      {!emailLogin && message && <p role="alert">{message}</p>}
+      {!emailLogin && message && <p role={message==="Email verified." ? "status" : "alert"}>{message}</p>}
   </>;
   return <>
     {name ? <>

@@ -19,6 +19,28 @@ test("light mode opens by default and dark mode can be selected",async ({page})=
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
+test("account settings switch the workspace theme and open saved projects",async ({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.route("**/api/account*",route=>route.fulfill({json:{
+    name:"Morgan", email:"morgan@example.com", verified:true, versions:[]
+  }}));
+  await page.goto("/");
+  await page.getByRole("button",{name:"Profile"}).click();
+  await page.getByRole("button",{name:"Account settings"}).click();
+  const settings=page.getByRole("dialog",{name:"Account settings"});
+  await expect(settings).toContainText("Email verified");
+  for (const theme of ["Dark","Light"]) {
+    const choice=settings.getByRole("button",{name:theme,exact:true});
+    await choice.click();
+    await expect(choice).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("header .themeToggle")).toHaveAttribute("aria-pressed",String(theme==="Dark"));
+    expect(await settings.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  await settings.getByRole("button",{name:"My Projects"}).click();
+  await expect(settings).toBeHidden();
+  await expect(page.getByRole("region",{name:"My projects"})).toBeVisible();
+});
+
 test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   const name = randomUUID().slice(0,14);
   const password = randomUUID();
@@ -49,6 +71,7 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await expect(page.locator("footer")).toContainText("Version saved");
   await projects.click();
   const dashboard = page.getByRole("region",{name:"My projects"});
+  await dashboard.getByText("Manage project").click();
   await dashboard.getByRole("button",{name:"Rename",exact:true}).click();
   const title = page.getByRole("textbox",{name:"Project name"});
   await title.fill("   ");
@@ -63,11 +86,13 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await dashboard.getByText("Resume",{exact:true}).click();
   await expect(page.locator("#brief")).toHaveValue("Add a membership portal");
   await projects.click();
+  await dashboard.getByText("Manage project").click();
   await dashboard.getByText("Duplicate").click();
+  await dashboard.getByRole("article").filter({hasText:"Film site copy"}).getByText("Manage project").click();
   await dashboard.getByRole("article").filter({hasText:"Film site copy"}).getByText("Archive").click();
-  await dashboard.getByLabel("Show").selectOption("Archived");
+  await dashboard.getByRole("button",{name:"Archived",exact:true}).click();
   await expect(dashboard.getByText("Film site copy")).toBeVisible();
-  await dashboard.getByLabel("Show").selectOption("History");
+  await dashboard.getByRole("button",{name:"History",exact:true}).click();
   await dashboard.getByText("Compare with current").last().click();
   await expect(page.locator(".scopeChanges")).toContainText("Possible extra work");
   await expect(page.locator("footer")).toContainText("Version saved");
@@ -107,7 +132,7 @@ test("resuming old and current requests never writes history until an edit", asy
   for(const [i,text] of ["First draft","First draft","Newer draft","First draft"].entries()){
     await projects.click();
     const library=page.getByRole("region",{name:"My projects"});
-    await library.getByLabel("Show").selectOption("History");
+    await library.getByRole("button",{name:"History",exact:true}).click();
     const rows=library.getByRole("article");
     await expect(rows).toHaveCount(2);
     await rows.nth(text==="First draft"?1:0).getByText("Resume",{exact:true}).click();

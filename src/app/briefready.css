@@ -921,9 +921,11 @@ dialog.authPanel::before {
 .dark .briefready .profileMenu { background:var(--panel); color:#f4f4fc; border-color:var(--night-line) }
 .dark .profileMenu button:is(:hover,:focus-visible) { background:#35304f }
 .profileMenu [role=alert] { padding:8px; font-size:13px }
-.briefready .body.libraryPage { align-content:start; width:100%; max-width:1040px; margin-inline:auto }
+.briefready .body.libraryPage { align-content:start; width:100%; max-width:1240px; margin-inline:auto }
 .briefready .headerActions button[aria-current=page] { background:#253e34; color:white }
+.briefready .headerActions button[aria-current=page]:enabled:hover { background:#365849; color:white }
 .dark .briefready .headerActions button[aria-current=page] { background:var(--iris); color:#191431 }
+.dark .briefready .headerActions button[aria-current=page]:enabled:hover { background:#dacfff; color:#191431 }
 .briefready .libraryPage .accountPanel.library {
   --line:#d8ded3;
   --surface:#fff;
@@ -943,9 +945,10 @@ dialog.authPanel::before {
   flex-wrap:nowrap; padding-bottom:16px;
 }
 .briefready .libraryTitle h1 { margin:0; font-size:clamp(26px,4vw,38px); line-height:1.2; letter-spacing:-1px }
-.library .libraryBar { font-size:13px; color:var(--subtle); padding-bottom:14px; border-bottom:1px solid var(--line) }
+.library .libraryBar { font-size:13px; color:var(--subtle); padding-bottom:4px }
 .libraryBar > span { flex:1 1 220px }
-.library .libraryFilters { display:grid; grid-template-columns:minmax(0,1fr) 35%; gap:14px; margin:18px 0 }
+.library .libraryFilters { display:grid; grid-template-columns:minmax(0,1fr) 200px; gap:14px; margin:20px 0 24px }
+.library .libraryFilters:has(label:nth-child(3)) { grid-template-columns:minmax(0,1fr) minmax(0,26%) 180px }
 .library .libraryFilters label { min-width:0; margin:0; font-size:13px; font-weight:650 }
 .libraryFilters label span { position:relative; display:block }
 .libraryFilters svg { position:absolute; left:12px; top:13px; color:var(--subtle); pointer-events:none }
@@ -954,15 +957,59 @@ dialog.authPanel::before {
 .library p:empty { display:none }
 .library article,.libraryEmpty { margin-top:12px; padding:18px; border-radius:12px; border:1px solid var(--line); background:var(--surface) }
 .library .libraryRow { justify-content:space-between; gap:6px }
-.briefready .library article.projectSheet {
-  margin:34px 0 0; padding:clamp(14px,3vw,26px); border-radius:6px;
-  border:1px solid var(--line); background:transparent;
+.libraryTabs { display:flex; gap:20px; border-bottom:1px solid var(--line); margin-top:12px }
+.libraryTabs button {
+  display:flex; align-items:center; gap:7px; padding:10px 2px; background:transparent;
+  font:600 15px var(--app-font); color:var(--subtle); border:0; border-bottom:3px solid transparent;
 }
-.library .projectSheet::before { inset:-8px 5px 3px -6px; transform:rotate(-1.35deg) }
-.library .projectSheet h3.mono { font:600 14px/1.5 var(--app-font); text-transform:uppercase; letter-spacing:.65px }
-.library .projectSheet > small { display:block; padding:6px 0 14px; border-bottom:1px solid var(--line) }
-.library article.projectSheet > p { margin:18px 2%; font:17px/1.65 var(--app-font); scrollbar-color:#a2b19e transparent }
-.briefready .library .libraryActions button { white-space:nowrap }
+.libraryTabs button[aria-pressed=true] { color:inherit; border-color:currentColor }
+.libraryTabs span { background:var(--tint); padding:3px 7px; font-size:12px; border-radius:6px }
+.libraryTabs [aria-pressed=true] span { background:#f6d66c; color:#243e32 }
+.dark .libraryTabs [aria-pressed=true] span { background:var(--iris); color:#191431 }
+.projectGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start }
+.library article.projectSheet {
+  margin:0; min-width:0; padding:22px; border-radius:16px; box-shadow:0 3px 0 #243e320a;
+}
+.library .projectSheet:focus-within { border-color:var(--subtle) }
+.library .projectSheet .libraryRow { gap:12px }
+.projectName { flex:1 1 170px; min-width:0 }
+.library .projectName h3 { font-size:20px; line-height:1.28; margin-bottom:4px; letter-spacing:-.6px }
+.library .projectName small { white-space:normal }
+.library .projectSheet .projectExcerpt {
+  font-size:15px; line-height:1.6; min-height:3.2em; margin:18px 0 12px; color:var(--subtle);
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:normal;
+}
+.library .projectSheet .versionProgress { font-size:13px; margin:16px 0; color:var(--subtle) }
+.versionProgress progress { height:8px; flex:1 1 70px; border:none; border-radius:6px; overflow:hidden }
+.versionProgress progress::-webkit-progress-bar { background:var(--tint) }
+.versionProgress progress::-webkit-progress-value { background:#54805d; border-radius:6px }
+.dark .versionProgress progress::-webkit-progress-value { background:var(--iris) }
+.manageProject summary,.savedPreview summary { font-size:13px; cursor:pointer; color:var(--subtle); font-weight:600 }
+.manageProject { margin:10px 0 -10px }
+.library .manageProject .libraryActions { border:0; padding:6px 0 12px }
+.historyStream { border-left:2px solid var(--line); padding-left:28px; margin-left:14px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+.historyStream .projectSheet { position:relative }
+.historyStream .projectSheet::before {
+  content:""; position:absolute; left:-37px; top:32px; width:10px; height:10px;
+  background:var(--surface); border:2px solid var(--subtle); border-radius:50%;
+}
+.historyStream .projectSheet:first-child::before { background:#f6d66c }
+.versionNumber { background:var(--tint); padding:8px 10px; font-weight:700; border-radius:9px }
+.savedPreview { margin-top:12px }
+.library .savedPreview p { white-space:pre-wrap; background:var(--tint); padding:16px; border-radius:10px; font-size:15px }
+.library .historyStream .libraryActions { border:0; padding-top:6px }
+@media(max-width:900px) {
+  .projectGrid { grid-template-columns:minmax(0,1fr) }
+}
+@media(max-width:540px) {
+  .libraryTabs { gap:4px; justify-content:space-between }
+  .libraryTabs button { font-size:13px; gap:3px; padding-inline:0 }
+  .libraryTabs span { padding:2px 4px }
+  .library article.projectSheet { padding:16px }
+  .historyStream { margin-left:5px; padding-left:15px }
+  .historyStream .projectSheet::before { left:-24px }
+  .library .projectName h3 { font-size:18px }
+}
 .briefready .accountPanel .outline.deleteProject { color:#a33625; border-color:#d9aaa1; background:transparent }
 .briefready .accountPanel .outline.deleteProject:hover { background:#ffebe5 }
 .dark .briefready .accountPanel .outline.deleteProject { color:#ffb8a7; border-color:#995d51 }
@@ -970,16 +1017,63 @@ dialog.authPanel::before {
 .briefready .accountPanel .primary.destructive { background:#a33625; color:white; border-color:#a33625 }
 .briefready .accountPanel .closeAccount { display:grid; place-items:center; width:44px; border-radius:50% }
 .accountPanel .closeAccount:hover { background:#82918224 }
-.briefready .settingsPanel { width:min(94vw,510px); padding:22px 26px; box-shadow:0 20px 70px #10271f40 }
-.settingsPanel h2 { font-size:23px; letter-spacing:-.6px; margin:0 }
-.profileIdentity,.settingsRow { display:flex; align-items:center; gap:14px; padding:20px 0 }
-.profileIdentity,.verificationAddress { margin:16px 0 4px; border-radius:10px; background:#8291821c; padding:16px }
-.profileIdentity > span { flex:none; display:grid; place-items:center; width:46px; height:46px; border-radius:50%; font-weight:700; font-size:21px; background:#f6d66c; color:#253e34 }
-.profileIdentity strong { font-size:18px }
-.settingsPanel :is(.profileIdentity,.settingsRow,.verificationAddress) p { margin:2px 0; color:#52655b }
-.settingsRow { justify-content:space-between; flex-wrap:wrap }
+.briefready .settingsPanel {
+  width:min(94vw,560px); padding:22px 28px; box-shadow:0 20px 70px #10271f40;
+  max-height:92dvh; overscroll-behavior:contain; --subtext:#52655b; --accent:#265940;
+}
+.dark .briefready .settingsPanel { --subtext:#bcc1dc; --accent:var(--iris) }
+.settingsPanel h2 { font-size:24px; letter-spacing:-.8px; margin:0 }
+.settingsPanel .closeAccount { margin-right:-8px }
+.profileIdentity {
+  display:flex; position:relative; align-items:center; isolation:isolate; gap:14px;
+  margin-top:16px; border-radius:14px; background:#deebdf; overflow:hidden;
+  padding:22px 22% 22px 18px; min-height:118px; color:#183e34;
+}
+.dark .profileIdentity { background:#343153; color:#fcf9ff }
+.profileIdentity svg {
+  position:absolute; right:0; bottom:0; height:118px; width:250px; z-index:-1;
+  mask-image:linear-gradient(to left,black 30%,transparent 72%);
+}
+.profileIdentity > span {
+  flex:none; display:grid; place-items:center; width:54px; height:54px; border-radius:50%;
+  font-weight:750; font-size:24px; background:#f9d979; color:#243d30; border:3px solid #fff9;
+}
+.profileIdentity strong { font-size:20px; letter-spacing:-.5px }
+.briefready .settingsPanel .profileIdentity :is(p,small) { margin:0; color:inherit; white-space:normal }
+.profileIdentity small { display:block; font-weight:600; padding-top:5px }
+.settingsPanel .verifyLink { display:block; margin-left:auto }
+.themeChoices { margin:20px 0 0; padding:0; border:0; min-width:0; display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.themeChoices legend { padding:0; margin-bottom:10px; font-weight:700 }
+.settingsPanel .themeChoices button {
+  margin:0; padding:7px 7px 9px; font:600 14px var(--app-font); background:transparent;
+  color:inherit; border-radius:12px; border:1px solid #84948b88; text-align:left; cursor:pointer;
+}
+.settingsPanel .themeChoices button[aria-pressed=true] { box-shadow:inset 0 0 0 1px var(--accent); border-color:var(--accent) }
+.themeChoices button::after {
+  content:""; float:right; width:16px; height:16px; margin-right:5px; border-radius:50%; border:1px solid var(--subtext);
+}
+.themeChoices button[aria-pressed=true]::after { background:radial-gradient(circle,var(--accent) 44%,transparent 48%); border-color:var(--accent) }
+.themeSample {
+  display:block; position:relative; margin-bottom:9px; height:64px; border-radius:7px;
+  background:#f4f1e5; color:#284937; --sheet:white; --highlight:#f5cc60;
+}
+.themeSample.night { background:#111320; color:#c1adff; --sheet:#2a2c42; --highlight:#bea6ff }
+.themeSample::before,.themeSample::after,.themeSample i { content:""; position:absolute; border-radius:3px }
+.themeSample::before { inset:22% 8% 16% 54%; background:var(--sheet); box-shadow:0 2px 5px #0002 }
+.themeSample::after { width:13%; height:6px; top:18%; left:66%; background:var(--highlight); transform:rotate(-5deg) }
+.themeSample i { height:5px; width:35%; top:29%; left:9%; background:currentColor; box-shadow:0 9px currentColor,0 23px var(--highlight) }
+.settingsPanel .themeNote,.settingsPanel .settingsRow p,.settingsPanel .verificationAddress p { margin:4px 0 0; color:var(--subtext); font-size:13px; white-space:normal }
+.settingsPanel .themeNote { margin:9px 0 20px }
+.settingsRow { display:flex; align-items:center; gap:12px; padding:16px 0; border-top:1px solid #82918255; flex-wrap:wrap }
 .settingsRow > div { flex:1 1 168px }
-.settingsRow + .settingsRow { border-top:1px solid #82918255; padding-bottom:4px }
+.settingsRow:last-child { padding-bottom:0 }
+.verificationAddress { margin:16px 0 4px; border-radius:10px; background:#8291821c; padding:16px }
+@media (max-width:480px) {
+  .profileIdentity { padding:16px 14px 40px; gap:10px }
+  .profileIdentity svg { height:58px; width:124px }
+  .profileIdentity > span { width:40px; height:40px; font-size:18px }
+  .themeSample { height:54px }
+}
 .verificationAddress strong { display:block; margin:2px 0 14px }
 .settingsPanel form label { font-size:14px; font-weight:600; margin-top:20px }
 .settingsPanel form input { font:400 16px/1.5 var(--app-font); color:inherit; background:transparent }
@@ -1001,7 +1095,7 @@ dialog.authPanel::before {
   padding:9px 12px; font-size:13px; border-radius:9px;
 }
 .briefready .libraryActions button.outline { border-color:var(--line) }
-.briefready .library .libraryActions .compareAction { margin-left:auto; background:var(--tint) }
+.briefready .library .libraryActions .compareAction { background:var(--tint) }
 .briefready .library .libraryActions .compareAction:hover { border-color:currentColor }
 .briefready .library .renameDialog { width:min(92vw,410px); box-shadow:0 18px 70px #10271f40 }
 .renameDialog h2 { font-size:22px; letter-spacing:-.6px; margin:0 0 18px }
@@ -1019,19 +1113,11 @@ dialog.authPanel::before {
 .dark .briefready .library .projectStatus[data-ready=true] { background:#193336; color:#b5f4da }
 .dark .briefready .library .libraryActions .compareAction:hover { background:#494069; color:white }
 .libraryFilters input::placeholder { color:var(--subtle); opacity:1 }
-@media(max-width:900px) {
-  .library .libraryActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .briefready .library .libraryActions button { padding-inline:4px; gap:5px }
-  .briefready .library .libraryActions .compareAction { margin:0 }
-  .libraryActions .deleteProject:nth-child(odd) { grid-column:1/-1 }
-}
-@media(min-width:541px) and (max-width:900px) {
-  .library .libraryActions { grid-template-columns:repeat(3,minmax(0,1fr)) }
-  .libraryActions .deleteProject:nth-child(odd) { grid-column:auto }
-}
-@media(max-width:540px) {
-  .briefready .library .libraryActions .compareAction { grid-column:1/-1; grid-row:1 }
-  .library .libraryActions:has(.compareAction) .deleteProject:nth-child(even) { grid-column:1/-1 }
+.briefready .library .libraryActions .versionsLink { margin-left:auto }
+@media(max-width:680px) {
+  .library .libraryFilters:has(label:nth-child(3)) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .library .libraryFilters:has(label:nth-child(3)) label:first-child { grid-column:1/-1 }
+  .briefready .library .libraryActions .compareAction { order:1; flex-basis:100% }
 }
 @media(max-width:540px) {
   .library .libraryFilters { grid-template-columns:minmax(0,1fr); gap:10px }
@@ -1110,11 +1196,8 @@ dialog.authPanel::before {
 .requestHints { margin:10px 0 }
 .clientEmail { margin:0 0 32px }
 .clientEmail pre { font:inherit; white-space:pre-wrap; overflow-wrap:anywhere }
-.versionProgress, .projectSort { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:12px 0; font-size:14px }
+.versionProgress { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:12px 0; font-size:14px }
 .versionProgress progress { max-width:100%; accent-color:#357050 }
-.library label.projectSort { display:flex; align-items:center; gap:10px; margin-bottom:12px }
-.library label.projectSort select { width:auto; margin:0 }
-.projectSheet ol { max-height:180px; overflow:auto; padding-left:20px }
 @media screen {
   .briefready .document .draftPreview { max-width:72ch; margin:auto; padding:clamp(10px,3vw,34px) }
   .document .draftPreview div:first-child { border-bottom:2px solid #82918266; padding-bottom:14px }
