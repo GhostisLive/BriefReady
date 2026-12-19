@@ -129,9 +129,12 @@ test("dark account load and request save can be retried",async({page})=>{
 
 test("dark cancellation prevents duplicate submissions and retains input",async({page})=>{
   let calls=0;
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
   await page.route("**/api/analyse",async route=>{
     calls++;
-    await route.request().response();
+    await pending;
+    await route.abort();
   });
   await dark(page);
   await page.locator("#request").fill(source);
@@ -142,6 +145,7 @@ test("dark cancellation prevents duplicate submissions and retains input",async(
   await expect.poll(()=>calls).toBe(1);
   await expect(page.locator(".submit")).toBeDisabled();
   await page.getByText("Stop analysis").click();
+  release();
   await expect(page.locator(".recovery")).toContainText("stopped");
   await expect(page.locator("#request")).toHaveValue(source);
   expect(calls).toBe(1);

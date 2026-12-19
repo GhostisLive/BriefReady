@@ -168,8 +168,12 @@ test("a guest can draft through a provider cooldown without account writes",asyn
   await page.getByLabel("01 / CLIENT REQUEST").fill("Allocate lockers.");
   await page.getByRole("button",{name:"Find the missing pieces"}).click();
   await expect(page.getByRole("button",{name:/Retry in/})).toBeDisabled();
+  await page.locator("#request").fill("Add a map. Show opening hours.");
+  await expect(page.locator(".submit")).toBeEnabled();
+  await page.locator(".submit").click();
+  await expect(page.getByRole("button",{name:/Retry in/})).toBeDisabled();
   await page.getByText("Draft manually").click();
-  await expect(page.locator("#brief")).toHaveValue(/Allocate lockers/);
+  await expect(page.locator("#brief")).toHaveValue(/Show opening hours/);
   expect(writes).toEqual([]);
 });
 

@@ -1,16 +1,17 @@
-.briefready{font:15px/1.55 Inter,system-ui,sans-serif;color:#203d32;max-width:1240px;margin:auto;min-height:100svh;display:flex;flex-direction:column}
+:root { --app-font:"Inter Variable", system-ui, sans-serif; font-family:var(--app-font) }
+.briefready{font:15px/1.55 var(--app-font);color:#203d32;max-width:1376px;margin:auto;min-height:100svh;display:flex;flex-direction:column}
 .briefready *{box-sizing:border-box}
 .briefready h1,.briefready h2,.briefready h3,.briefready p{margin:0}
 .briefready button,.briefready textarea{font:inherit;color:inherit}
 .briefready button{cursor:pointer}
 .briefready button:focus-visible,.briefready textarea:focus-visible{outline:2px solid #567a5c;outline-offset:3px}
-.briefready header{padding:24px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #d7d4c9}
+.briefready header{padding:24px 4%;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #d7d4c9}
 .briefready .brand{font-size:22px;letter-spacing:-1.4px;font-weight:850;display:flex;gap:8px;align-items:center}
 .briefready .brand svg{width:29px;height:29px}
-.briefready .mono{font:12px/1.5 ui-monospace,monospace;letter-spacing:.5px}
+.briefready .mono{font:12px/1.5 var(--app-font);letter-spacing:.5px}
 .briefready .muted{color:#59665e}
 .briefready .eyebrow{font-size:13px;letter-spacing:1.8px;color:#59665e;font-weight:700;text-transform:uppercase}
-.briefready .body{padding:44px 5%;flex:1;align-content:center}
+.briefready .body{padding:44px 4%;flex:1;align-content:center}
 .briefready h1{font-size:clamp(32px,6.7vw,53px);font-weight:700;letter-spacing:-2.6px;line-height:1.04;margin:10px 0}
 .briefready .flex{display:flex;justify-content:space-between;align-items:center;gap:9px}
 .briefready .nav{display:flex;gap:24px}
@@ -37,12 +38,12 @@
   padding:clamp(16px,2vw,28px);
   box-shadow:0 6px 16px #253e3409;
 }
-.briefready .quote{font:17px/1.7 Georgia,serif}
+.briefready .quote{font:17px/1.7 var(--app-font)}
 .briefready mark{background:none;color:inherit}
 .briefready mark.active{background:#f6d66c;color:#2b281e;box-shadow:0 0 0 2px #f6d66c}
 .briefready .question { border-top:1px solid #dddace; padding-top:14px; margin-top:14px }
 .briefready .question h2{font-size:21px;letter-spacing:-.7px;line-height:1.2;margin:10px 0}
-.briefready .tag{font:10px ui-monospace,monospace;color:#8b630e}
+.briefready .tag{font:10px var(--app-font);color:#8b630e}
 .briefready .answer{width:100%;background:#f4f2e9;border:1px solid #d7d2c1;padding:9px;resize:vertical;min-height:68px;margin:12px 0 8px;border-radius:3px}
 .briefready .primary{background:#253e34;color:#fffdf4;border:1px solid #253e34;border-radius:9px;font-weight:650;padding:13px 18px;font-size:14px}
 .briefready .primary:hover{background:#3b5948}
@@ -50,7 +51,7 @@
 .briefready .outline:hover:enabled { background:#e5efdf; border-color:#52775e }
 .briefready .link{background:none;border:0;text-decoration:underline;text-underline-offset:3px;font-size:13px;padding:5px 0}
 .briefready .rule{height:1px;background:#d7d4c9;margin:15px 0}
-.briefready .footer{padding:18px 5%;font-size:13px;border-top:1px solid #d7d4c9;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.briefready .footer{padding:18px 4%;font-size:13px;border-top:1px solid #d7d4c9;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .briefready .dots{display:flex;gap:4px}
 .briefready .dots span{width:15px;height:7px;border-radius:2px;background:#c9c7bb}
 .briefready .dots .full{background:#47725b}
@@ -119,7 +120,7 @@ body{margin:0;background:#f4f2e9}
   margin-inline:auto;
   min-height: clamp(180px, 42svh, 560px);
   padding: 8px clamp(4px, 2vw, 24px);
-  font: clamp(16px, 2.2vw, 17px)/1.6 Georgia, serif;
+  font: clamp(16px, 2.2vw, 17px)/1.6 var(--app-font);
   color: #26382e;
   scrollbar-color: #a2b19e transparent;
 }
@@ -187,6 +188,26 @@ body{margin:0;background:#f4f2e9}
 .questionPiece {
   clip-path: inset(0 0 0 66.9%);
   transform-origin: 86% 55%;
+}
+/* Trace only the ink in pieces.png, keeping each half of the arrow on its moving tile. */
+@media screen {
+  .dark .previewtiles :is(.clockPiece,.questionPiece)::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:inherit;
+    filter:brightness(0) invert(1);
+    clip-path:polygon(61% 51%, 65% 47%, 67% 20%, 74% 20%, 75% 39%,
+      77% 42%, 76% 49%, 72% 48%, 68% 45%, 65% 58%, 61% 58%);
+  }
+  .dark .previewtiles .questionPiece::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:inherit;
+    filter:brightness(0) invert(1);
+    clip-path:polygon(89% 0, 100% 0, 100% 34%, 94% 32%, 91% 23%, 90% 14%);
+  }
 }
 @media (max-width:760px) {
   .briefready .document::before, .briefready .checklist::before {
@@ -329,14 +350,14 @@ body {
 }
 .boardlabel progress::-webkit-progress-bar { background:#dedfd1 }
 .boardlabel progress::-webkit-progress-value { background:#427456 }
-.briefready .piece .mono { font:650 11px/1.4 system-ui,sans-serif; letter-spacing:.08em }
+.briefready .piece .mono { font:650 11px/1.4 var(--app-font); letter-spacing:.08em }
 .briefready .side .answer { display:block; background:#fafaf6; border-radius:8px; padding:12px; min-height:76px }
 .side .reviewtools details { border-block:1px solid #e3e1d7; margin-bottom:16px; font-size:14px }
 .side details[open] { padding-bottom:14px }
 .briefready .side .reviewtools { margin-bottom:0 }
-.briefready .side .tag { font:650 12px/1.5 system-ui,sans-serif; letter-spacing:.06em }
+.briefready .side .tag { font:650 12px/1.5 var(--app-font); letter-spacing:.06em }
 .briefready .questions summary { color:#254b39; padding-block: 14px }
-.questionList summary span { float:right; color:#59665e; font:500 14px/1.6 system-ui,sans-serif }
+.questionList summary span { float:right; color:#59665e; font:500 14px/1.6 var(--app-font) }
 .questionList .actions { padding-top:12px; border-top:1px solid #e3e1d7 }
 .questionList [role=status] { color:#356247; font-size:14px }
 .briefready .checklist h2 { font-size:22px; letter-spacing:-.6px }
@@ -396,7 +417,7 @@ body {
   border-left: 4px solid #357050;
 }
 .intake .outline { width: 100%; margin-top: 10px }
-.intake .recovery, .intake .feedback { font: 14px/1.5 system-ui,sans-serif }
+.intake .recovery, .intake .feedback { font: 14px/1.5 var(--app-font) }
 .intake .recovery { color:#455c50; margin:0 0 12px }
 .intake progress { display:block; margin-top:14px; height:6px; accent-color:#357050 }
 .briefready :is(.primary,.outline,.briefModes button) { min-height:44px }
@@ -531,7 +552,7 @@ body {
   border-radius: 8px;
   padding: 9px 12px;
   color: #203d32;
-  font: 600 14px system-ui, sans-serif;
+  font: 600 14px var(--app-font);
   cursor: pointer;
 }
 .filters button[aria-pressed=true] { background: #253e34; color: white }
@@ -570,7 +591,7 @@ body {
   margin-inline: auto;
   white-space: pre-wrap;
   padding: 8px 2%;
-  font: 17px/1.65 Georgia, serif;
+  font: 17px/1.65 var(--app-font);
 }
 .replyGuide {
   margin-block: 6px 12px;
@@ -584,7 +605,7 @@ body {
 .draftPreview :is(h2,h3,.briefItem,.briefDecision) { break-after:avoid }
 .draftPreview .briefDecision strong { min-width:0 }
 .draftPreview .briefItem, .draftPreview .briefDecision {
-  font: 650 16px/1.5 system-ui, sans-serif;
+  font: 650 16px/1.5 var(--app-font);
   color: #203d32;
 }
 .briefItem { padding-left: 1em; text-indent: -1em }
@@ -602,7 +623,7 @@ body {
   margin: 1.4em 0 .6em;
   padding-left: 12px;
   border-left: 4px solid #dba636;
-  font: 650 16px/1.45 system-ui, sans-serif;
+  font: 650 16px/1.45 var(--app-font);
 }
 .draftPreview h2 + div:empty, .draftPreview h3 + div:empty { display:none }
 .draftPreview .evidenceLine {
@@ -613,13 +634,13 @@ body {
   font-size: .95em;
   white-space: normal;
 }
-.draftPreview div:first-child { font:bold clamp(23px,3vw,32px)/1.2 Georgia,serif; letter-spacing:-.6px }
-.draftPreview div:nth-child(2) { margin-top:5px; font:14px/1.6 system-ui,sans-serif; color:#556359 }
+.draftPreview div:first-child { font:bold clamp(23px,3vw,32px)/1.2 var(--app-font); letter-spacing:-.6px }
+.draftPreview div:nth-child(2) { margin-top:5px; font:14px/1.6 var(--app-font); color:#556359 }
 .briefready .draftPreview h2 {
   margin: 1.35em 0 .65em;
   border-bottom: 2px solid #c6d2c3;
   padding-bottom: 9px;
-  font: 700 clamp(20px,2vw,24px)/1.25 system-ui,sans-serif;
+  font: 700 clamp(20px,2vw,24px)/1.25 var(--app-font);
   letter-spacing: -.4px;
 }
 .briefready .draftPreview mark { padding: 1px 4px; border-radius: 3px; background:#ffe9a7; box-shadow:none }
@@ -701,27 +722,49 @@ body {
 .briefready .accountPanel.authPanel {
   width:min(94vw,444px);
   max-height:92dvh;
-  padding:22px 30px 16px;
+  padding:26px 32px 20px;
   box-shadow:0 22px 80px #12261e38;
   overscroll-behavior:contain;
 }
+dialog.authPanel::before {
+  content:""; display:block; background:#173c30 url(/account-pieces.svg) center / contain no-repeat;
+}
+@media (min-width:760px) {
+  .briefready dialog.accountPanel.authPanel {
+    width:min(92vw,780px); padding:32px 40px 24px calc(min(34vw,290px) + 40px);
+    border:none; border-radius:22px;
+  }
+  dialog.authPanel::before {
+    position:absolute; inset:0 auto 0 0; width:min(34vw,290px);
+  }
+  dialog.authPanel h2 { font-size:32px; letter-spacing:-1.35px; font-weight:750 }
+}
+@media (max-width:759px) and (min-height:680px) {
+  dialog.authPanel::before {
+    height:84px; margin-bottom:16px; border-radius:10px;
+    background-image:url(/account-strip.svg); background-size:auto 100%;
+  }
+}
 .authPanel::backdrop { backdrop-filter:blur(4px); background:#10271f96 }
 .authPanel > .flex { gap:10px; align-items:center }
-.authPanel .authIcon { flex:none }
 .authPanel h2 { flex:1; margin:0; font-size:clamp(21px,4vw,26px); line-height:1.15; letter-spacing:-.8px }
 .authPanel .closeAccount { margin-right:-10px; flex:none }
 .briefready .authPanel form > p { margin:6px 0 20px; color:#51655a; white-space:normal }
-.briefready .authPanel label { margin:16px 0 0; font-size:14px; font-weight:650 }
+.briefready .authPanel label { margin:20px 0 0; font-size:14px; font-weight:600 }
 .briefready .authPanel input {
-  font:400 16px/1.4 system-ui,sans-serif;
-  height:46px; margin:6px 0 0; padding:10px 12px;
-  border:1px solid #aab8ae; background:#fff; color:#203d32;
+  font:400 16px/1.4 var(--app-font);
+  height:50px; margin:8px 0 0; padding:12px 14px; border-radius:10px;
+  border:1px solid #bccbc1; background:#f8faf7; color:#203d32;
 }
-.briefready .authPanel input:focus-visible { outline:2px solid #49765b; outline-offset:2px }
+.authPanel input::placeholder { color:#65766e; opacity:1; font-size:15px }
+.briefready .authPanel input:focus-visible {
+  outline:3px solid #36744c24; outline-offset:0; border-color:#397353; background:#fff;
+}
+.dark .authPanel input::placeholder { color:#a9bdb0 }
 .authPanel small { display:block; margin-top:5px; font-size:13px; color:#53675d }
 .secretField > div { position:relative }
 .briefready .secretField input { padding-right:48px }
-.secretField button { position:absolute; top:1px; right:1px; width:44px; display:grid; place-items:center; border:0; background:transparent; border-radius:8px }
+.secretField button { position:absolute; bottom:3px; right:1px; width:44px; display:grid; place-items:center; border:0; background:transparent; border-radius:8px }
 .secretField button:hover { background:#82918224 }
 .briefready .authPanel .link { font-size:14px; font-weight:600; text-underline-offset:3px }
 .briefready .authPanel .forgotLink { display:block; margin:2px 0 0 auto }
@@ -736,7 +779,6 @@ body {
 .dark .briefready .authPanel form input[aria-invalid=true] { border-color:#ff997b }
 .authPanel [role=status] { background:#60975c22 }
 .dark .briefready .authPanel form > p { color:#d2e4d7 }
-.dark .authPanel .authIcon { stroke:#f6d66c; fill:none }
 .dark .briefready .authPanel input:focus-visible { outline-color:#b4dfbf }
 @media(max-height:660px) {
   .briefready .accountPanel.authPanel { max-height:96dvh }
@@ -748,7 +790,6 @@ body {
 @media(max-width:460px) {
   .briefready .accountPanel.authPanel { padding:14px 18px 10px }
   .authPanel > .flex { gap:6px }
-  .authPanel .authIcon { width:22px }
 }
 .accountPanel p { margin:14px 0; font-size:14px; line-height:1.5; white-space:pre-wrap }
 .accountPanel input { display:block; width:100%; padding:12px; margin:5px 0 14px; border:1px solid #829182; border-radius:8px; font:inherit }
@@ -764,63 +805,87 @@ body {
 .scopeChanges { flex-basis:100%; padding:14px; border-left:4px solid #dba636; overflow-wrap:anywhere }
 .scopeChanges p { margin:6px 0 }
 @media screen {
-  html.dark { color-scheme:dark; background:#111b18 }
-  .dark body { background:#111b18 }
+  html.dark { color-scheme:dark; background:#10111b }
+  .dark body {
+    background:radial-gradient(ellipse at 78% 0%, #6751ae25, transparent 55%),
+      radial-gradient(#c0b4ff10 1px, transparent 1px) 0 0 / 22px 22px, #10111b;
+  }
   .dark .briefready {
-    --control-edge:#829f90;
-    --night-line:#445d51;
-    --mint:#b4dfbf;
-    color:#ecf2e9;
-    accent-color:var(--mint);
+    --control-edge:#666b86;
+    --night-line:#36394d;
+    --iris:#c1adff;
+    --panel:#1c1e2e;
+    --well:#121421;
+    color:#eff0fc;
+    accent-color:var(--iris);
   }
   .dark .briefready :is(header,.footer,.reviewheading,.briefheading,.queue,.side details,.document > .flex,.intake .disclosure) { border-color:var(--night-line) }
   .dark .briefready .rule { background:var(--night-line) }
-  .dark .briefready :is(.briefProgress,.hint,.rationale,.backToBoard,.settingsPanel .codeHint) { color:#c3d9cc }
+  .dark .briefready :is(.briefProgress,.hint,.rationale,.backToBoard,.settingsPanel .codeHint) { color:#bfc3d9 }
   .dark .briefready .briefProgress strong,
   .dark .briefready .intake .count strong { color:#ffcf85 }
-  .dark .briefready :is(progress,input[type=checkbox],input[type=radio]) { accent-color:var(--mint) }
-  .dark .briefready .boardlabel progress::-webkit-progress-bar { background:#465e52 }
-  .dark .briefready .boardlabel progress::-webkit-progress-value { background:var(--mint) }
+  .dark .briefready :is(progress,input[type=checkbox],input[type=radio]) { accent-color:var(--iris) }
+  .dark .briefready .boardlabel progress::-webkit-progress-bar { background:#393e55 }
+  .dark .briefready .boardlabel progress::-webkit-progress-value { background:var(--iris) }
   .dark .briefready .nav button:enabled:hover { color:#ffcaab }
-  .dark .briefready .nav .active::before { background:var(--mint); color:#10271b }
-  .dark .briefready .piece:hover { outline-color:var(--mint) }
+  .dark .briefready .nav .active::before { background:var(--iris); color:#191431 }
+  .dark .briefready .piece:hover { outline-color:var(--iris) }
   .dark .briefready .evidence.accepted h3::before,
-  .dark .briefready .briefItem::before { color:var(--mint) }
-  .dark .briefready :is(.paper,.side,.accountPanel,.comparison article,.question,.reviewtools,.forkOption,.briefModes,.filters,.outline,.questionList) {
-    background:#1e2c27; color:#edf3eb; border-color:#51695d; box-shadow:none
+  .dark .briefready .briefItem::before { color:var(--iris) }
+  .dark .briefready :is(.paper,.side,.accountPanel,.comparison article,.question,.reviewtools,.forkOption,.briefModes,.outline,.questionList) {
+    background:var(--panel); color:#f4f4fc; border-color:var(--night-line); box-shadow:none
   }
-  .dark .briefready .paper::before { background:#35473e; border-color:#51695d }
-  .dark .briefready .paper::after,.dark .briefready .side .queue { background:#1e2c27; box-shadow:none }
-  .dark .briefready .brand svg rect:not([fill=none]) { fill:#b4dfbf }
-  .dark .briefready .brand svg rect[fill=none] { stroke:#b4dfbf }
+  .dark .briefready .paper::before { background:#2e3047; border-color:var(--night-line) }
+  .dark .briefready .paper::after,.dark .briefready .side .queue { background:var(--panel); box-shadow:none }
+  .dark .briefready .brand svg rect:not([fill=none]) { fill:var(--iris) }
+  .dark .briefready .brand svg rect[fill=none] { stroke:var(--iris) }
   .dark .briefready .comparison mark { color:#142c20 }
   .dark .briefready .draftPreview mark { color:#302613 }
-  .dark .briefready .side .answer,.dark .briefready .intake .paper textarea { background:#15221d; color:#eaf2ec }
-  .dark .briefready .intake .disclosure,.dark .briefready .briefProgress .link { color:#d2e4d7 }
-  .dark .briefready .intake .link { background:#294b3d; color:#c8f3d3 }
-  .dark .briefready .intake .link:enabled:hover { background:#39634e; color:#fff }
-  .dark .briefready .intake .saveRow .link:disabled { background:#33443c; color:#bbcdc2; opacity:1; cursor:not-allowed }
-  .dark .briefready .questions summary,.dark .questionList summary span,.dark .questionList [role=status] { color:#d2e4d7 }
+  .dark .briefready .side .answer,.dark .briefready .intake .paper textarea { background:var(--well); color:#edeefa }
+  .dark .briefready .intake .disclosure,.dark .briefready .briefProgress .link { color:#c6c9de }
+  .dark .briefready .intake .link { background:#332e50; color:#e1d8ff }
+  .dark .briefready .intake .link:enabled:hover { background:#494069; color:#fff }
+  .dark .briefready .intake .saveRow .link:disabled { background:#292b40; color:#bbbcd0; opacity:1; cursor:not-allowed }
+  .dark .briefready .questions summary,.dark .questionList summary span,.dark .questionList [role=status] { color:#c6c9de }
   .dark .briefready .accountPanel [role=alert] { color:#ffd7c8 }
-  .dark .briefready :is(#request,textarea,input)::placeholder { color:#adc3b7; opacity:1 }
+  .dark .briefready :is(#request,textarea,input)::placeholder { color:#a8adc6; opacity:1 }
   .dark .briefready .piece:has(.mono) .mono { color:inherit }
-  .dark .briefready :is(h1,h2,h3,p,.intro,.mono,.count,.muted,.eyebrow,.link,.tag,.replyGuide,.evidenceLine,.briefItem,.briefDecision,.disclosure,.recovery,.options span span,small,.checklistHeading span,.nav button,.filters button,.draftPreview div,.footer,.forkOption summary) { color:#d2e4d7 }
-  .dark .briefready :is(.accent,.nav button.active,.link:hover,.tag) { color:#ffb285; border-color:currentColor }
-  .dark .briefready :is(textarea,select,input:not([type=radio],[type=checkbox]),.listPreview,.evidence,.filters span,.piece,.boardlabel) { background:#15221d; color:#eaf2ec; border-color:var(--control-edge) }
+  .dark .briefready :is(p,.intro,.mono,.count,.muted,.eyebrow,.link,.replyGuide,.evidenceLine,.briefItem,.briefDecision,.disclosure,.recovery,.options span span,small,.checklistHeading span,.nav button,.filters button,.draftPreview div,.footer,.forkOption summary) { color:#c6c9de }
+  .dark .briefready :is(.accent,.link:hover,.tag) { color:#ffc494; border-color:currentColor }
+  .dark .briefready :is(textarea,select,input:not([type=radio],[type=checkbox]),.listPreview,.evidence,.filters span,.piece,.boardlabel) { background:var(--well); color:#edeefa; border-color:var(--control-edge) }
   .dark .briefready :is(.outline,.forkOption) { border-color:var(--control-edge) }
-  .dark .briefready .intake select:enabled:hover { background:#294b3d; border-color:var(--mint) }
-  .dark .briefready .primary:enabled:hover:not(.destructive) { background:#cef2d6; color:#10271b }
-  .dark .briefready .dots span { background:#607469 }
-  .dark .briefready .dots .full { background:var(--mint) }
+  .dark .briefready .intake select:enabled:hover { background:#332e50; border-color:var(--iris) }
+  .dark .briefready .primary:enabled:hover:not(.destructive) { background:#dacfff; color:#191431 }
+  .dark .briefready .dots span { background:#646684 }
+  .dark .briefready .dots .full { background:var(--iris) }
   .dark .briefready .dots .answered { background:#ffcf85 }
-  .dark .briefready :is(.primary,.briefModes button[aria-pressed=true],.filters button[aria-pressed=true],.outline[aria-pressed=true],.outline:hover:enabled) { background:#b4dfbf; color:#10271b; border-color:#b4dfbf }
-  .dark .briefready :is(.piece.confirmed,.accepted,.piece.resolved,.feedback[data-positive=true]:not(:empty)) { background:#244637; color:#dcffe6 }
-  .dark .briefready :is(.piece.empty,.forkOption:has(:checked)) { background:#493a21; color:#ffe4a2; border-color:#c59a54 }
-  .dark .briefready .piece.selected { outline:2px solid #ffd477; outline-offset:2px; box-shadow:none }
+  .dark .briefready :is(.primary,.briefModes button[aria-pressed=true],.filters button[aria-pressed=true],.outline[aria-pressed=true],.outline:hover:enabled) { background:var(--iris); color:#191431; border-color:var(--iris) }
+  .dark .briefready :is(.piece.confirmed,.accepted,.piece.resolved,.feedback[data-positive=true]:not(:empty)) { background:#193336; color:#b5f4da }
+  .dark .briefready :is(.piece.empty,.forkOption:has(:checked)) { background:#352c25; color:#ffe2b1; border-color:#876339 }
+  .dark .briefready .piece.selected { outline:2px solid var(--iris); outline-offset:1px; box-shadow:none; background:#332d51; color:#f7f3ff; border-color:transparent }
   .dark .briefready :is(.feedback[data-positive=false]:not(:empty),[role=alert]) { color:#ffd7c8; background:#492822 }
-  .dark .briefready :is(.filters button:hover,.briefModes button[aria-pressed=false]:hover,.link:hover) { background:#334c40; color:#fff }
+  .dark .briefready :is(.filters button:hover,.briefModes button[aria-pressed=false]:hover,.link:hover) { background:#35304f; color:#fff }
   .dark .briefready :focus-visible { outline:2px solid #ffcf74; outline-offset:3px }
   .dark .briefready :disabled { opacity:.65 }
+  .dark .briefready :is(h1,h2,h3,.brand) { color:#f6f5ff }
+  .dark .briefready .nav button.active { color:#ded3ff }
+  .dark .briefready :is(.paper,.side,dialog.accountPanel) { box-shadow:0 14px 36px #07081245 }
+  .dark .briefready .intake .paper textarea,
+  .dark .briefready #brief { border:1px solid #41445e; border-radius:10px; padding:16px }
+  .dark .briefready :is(.primary,.outline) { box-shadow:none }
+  .dark .briefready .filters b { color:#dadcf3; background:#303348 }
+  .dark .briefready .filters [aria-pressed=true] b { color:#f8f5ff; background:#403165 }
+  .dark .briefready .board .piece:is(.confirmed,.resolved):not(.selected) { border-color:#326057 }
+  .dark .briefready .board .piece.missing:not(.selected) { background:#202234; color:#d4d7ee; border:1px dashed #727793 }
+  .dark .briefready .piece small { color:inherit }
+  .dark .briefready .reviewTip { background:#bda6ff0d; border-color:var(--iris) }
+  .dark .briefready .side .quote { background:#131522; border-color:var(--iris); color:#e1e3f6 }
+  .dark .briefready .quote mark { color:#fff0c8; background:#61461f; border-bottom:1px solid #ffc568 }
+  .dark .briefready :is(.reviewControls details,.options label,.briefheading,.libraryHeading) { border-color:var(--night-line) }
+  .dark .briefready .authPanel input:focus-visible { background:var(--well); color:#faf9ff; outline-color:var(--iris); border-color:var(--iris) }
+  .dark dialog.authPanel::before { background-color:#282440 }
+  .dark dialog::backdrop { background:#040512b8 }
+  .dark .briefready ::selection { color:white; background:#594599 }
 }
 .projectTools, .comparison { display:flex; flex-wrap:wrap; gap:12px; margin:24px auto; max-width:960px; justify-content:center }
 .comparison { scroll-margin-top:18px }
@@ -853,12 +918,12 @@ body {
 .profileMenu strong { display:block; padding:10px 12px; margin-bottom:4px; border-bottom:1px solid #82918266 }
 .briefready .profileMenu button { display:block; width:100%; text-align:left; background:transparent; border:0; padding:10px 12px; min-height:44px; font-size:14px; border-radius:8px }
 .profileMenu button:is(:hover,:focus-visible) { background:#e7eee3 }
-.dark .briefready .profileMenu { background:#1e2c27; color:#edf3eb; border-color:#51695d }
-.dark .profileMenu button:is(:hover,:focus-visible) { background:#334c40 }
+.dark .briefready .profileMenu { background:var(--panel); color:#f4f4fc; border-color:var(--night-line) }
+.dark .profileMenu button:is(:hover,:focus-visible) { background:#35304f }
 .profileMenu [role=alert] { padding:8px; font-size:13px }
 .briefready .body.libraryPage { align-content:start; width:100%; max-width:1040px; margin-inline:auto }
 .briefready .headerActions button[aria-current=page] { background:#253e34; color:white }
-.dark .briefready .headerActions button[aria-current=page] { background:#b4dfbf; color:#10271b }
+.dark .briefready .headerActions button[aria-current=page] { background:var(--iris); color:#191431 }
 .briefready .libraryPage .accountPanel.library {
   --line:#d8ded3;
   --surface:#fff;
@@ -884,7 +949,7 @@ body {
 .library .libraryFilters label { min-width:0; margin:0; font-size:13px; font-weight:650 }
 .libraryFilters label span { position:relative; display:block }
 .libraryFilters svg { position:absolute; left:12px; top:13px; color:var(--subtle); pointer-events:none }
-.library .libraryFilters :is(input,select) { display:block; height:44px; margin:6px 0 0; padding:0 10px; border:1px solid var(--line); background:var(--surface); color:inherit; font:400 15px system-ui,sans-serif }
+.library .libraryFilters :is(input,select) { display:block; height:44px; margin:6px 0 0; padding:0 10px; border:1px solid var(--line); background:var(--surface); color:inherit; font:400 15px var(--app-font) }
 .library .libraryFilters input[type=search] { padding-left:38px }
 .library p:empty { display:none }
 .library article,.libraryEmpty { margin-top:12px; padding:18px; border-radius:12px; border:1px solid var(--line); background:var(--surface) }
@@ -894,9 +959,9 @@ body {
   border:1px solid var(--line); background:transparent;
 }
 .library .projectSheet::before { inset:-8px 5px 3px -6px; transform:rotate(-1.35deg) }
-.library .projectSheet h3.mono { font:600 14px/1.5 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.65px }
+.library .projectSheet h3.mono { font:600 14px/1.5 var(--app-font); text-transform:uppercase; letter-spacing:.65px }
 .library .projectSheet > small { display:block; padding:6px 0 14px; border-bottom:1px solid var(--line) }
-.library article.projectSheet > p { margin:18px 2%; font:17px/1.65 Georgia,serif; scrollbar-color:#a2b19e transparent }
+.library article.projectSheet > p { margin:18px 2%; font:17px/1.65 var(--app-font); scrollbar-color:#a2b19e transparent }
 .briefready .library .libraryActions button { white-space:nowrap }
 .briefready .accountPanel .outline.deleteProject { color:#a33625; border-color:#d9aaa1; background:transparent }
 .briefready .accountPanel .outline.deleteProject:hover { background:#ffebe5 }
@@ -917,7 +982,7 @@ body {
 .settingsRow + .settingsRow { border-top:1px solid #82918255; padding-bottom:4px }
 .verificationAddress strong { display:block; margin:2px 0 14px }
 .settingsPanel form label { font-size:14px; font-weight:600; margin-top:20px }
-.settingsPanel form input { font:400 16px/1.5 system-ui,sans-serif; color:inherit; background:transparent }
+.settingsPanel form input { font:400 16px/1.5 var(--app-font); color:inherit; background:transparent }
 .settingsPanel form > .primary { width:100% }
 .settingsPanel .codeHint { margin:-6px 0 18px; color:#52655b }
 .settingsPanel form + p { margin:6px 0 0; text-align:center }
@@ -929,7 +994,7 @@ body {
 .library :is(small,time) { font-size:13px; color:var(--subtle) }
 .library .projectStatus { padding:4px 9px; font-size:12px; font-weight:650; color:#694409; background:#fff0bc; border-radius:6px }
 .library .projectStatus[data-ready=true] { color:#24503a; background:#dcefdc }
-.library article p { margin:12px 0 16px; font:16px/1.55 Georgia,serif }
+.library article p { margin:12px 0 16px; font:16px/1.55 var(--app-font) }
 .library .libraryActions { padding-top:16px; border-top:1px solid var(--line); gap:8px }
 .briefready .library .libraryActions button {
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
@@ -949,10 +1014,10 @@ body {
 .libraryEmpty { background:var(--tint); text-align:center; padding:32px 14px; border-style:dashed }
 .libraryEmpty b { display:block; font-size:17px }
 .libraryEmpty p { color:var(--subtle); margin:4px 0 0 }
-.dark .briefready .accountPanel.library { --line:#50675c; --surface:#18241f; --tint:#283c33; --subtle:#bfd2c6 }
+.dark .briefready .accountPanel.library { --line:var(--night-line); --surface:var(--panel); --tint:#292c42; --subtle:#c6c9de }
 .dark .briefready .library .projectStatus { background:#503c1c; color:#ffe09b }
-.dark .briefready .library .projectStatus[data-ready=true] { background:#244637; color:#dcffe6 }
-.dark .briefready .library .libraryActions .compareAction:hover { background:#39634e; color:white }
+.dark .briefready .library .projectStatus[data-ready=true] { background:#193336; color:#b5f4da }
+.dark .briefready .library .libraryActions .compareAction:hover { background:#494069; color:white }
 .libraryFilters input::placeholder { color:var(--subtle); opacity:1 }
 @media(max-width:900px) {
   .library .libraryActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
@@ -1016,7 +1081,7 @@ body {
 }
 @media print {
   @page { margin:18mm }
-  .briefready .draftPreview { font:11pt/1.5 Georgia,serif; padding:0; color:#1d3129; widows:3; orphans:3 }
+  .briefready .draftPreview { font:11pt/1.5 var(--app-font); padding:0; color:#1d3129; widows:3; orphans:3 }
   .briefready .draftPreview div:first-child { font-size:22pt; padding-bottom:10pt; border-bottom:2pt solid #254c3c }
   .briefready .draftPreview h2 { font-size:14pt; margin-top:16pt }
   .briefready .draftPreview h3 { font-size:11pt }
@@ -1101,7 +1166,7 @@ body {
 
 .briefready dialog.evaluation {
   width:min(92vw,800px); max-height:88dvh; padding:0 clamp(16px,4vw,32px) 26px;
-  font:15px/1.5 system-ui,sans-serif; white-space:normal; text-align:left; overscroll-behavior:contain;
+  font:15px/1.5 var(--app-font); white-space:normal; text-align:left; overscroll-behavior:contain;
 }
 .evaluation .resultHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 0; border-bottom:1px solid #82918266; position:sticky; top:0; background:inherit; z-index:2 }
 .evaluation h2 { font-size:clamp(21px,3vw,30px); letter-spacing:-.04em; margin:0 }
@@ -1113,11 +1178,11 @@ body {
 .resultFilters { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px }
 .briefready .resultFilters button { padding:8px 12px; font-size:14px }
 .briefready .resultFilters button[aria-pressed=true] { color:white; background:#254c3c }
-.dark .briefready .resultFilters button[aria-pressed=true] { color:#10271b; background:#b4dfbf }
+.dark .briefready .resultFilters button[aria-pressed=true] { color:#191431; background:var(--iris) }
 .evaluation input { width:100%; padding:12px; font:inherit; border-radius:8px; border:1px solid #829182 }
 .evaluation article,.scopeDelta { border-top:1px solid #82918266; padding:14px 0; font-size:14px }
-.evaluation article p { font:17px/1.6 Georgia,serif; white-space:pre-line; margin:8px 0 }
-.changeFlag { display:inline-block; width:fit-content; padding:3px 8px; margin-right:6px; font:650 12px/1.5 system-ui,sans-serif; border-radius:5px; color:#214c36; background:#d9efdc }
+.evaluation article p { font:17px/1.6 var(--app-font); white-space:pre-line; margin:8px 0 }
+.changeFlag { display:inline-block; width:fit-content; padding:3px 8px; margin-right:6px; font:650 12px/1.5 var(--app-font); border-radius:5px; color:#214c36; background:#d9efdc }
 .changeFlag:is([data-change=Blocked],[data-change=Reopened],[data-change=Omitted],[data-change=Removed]) { color:#842e18; background:#ffdfd4 }
 .changeFlag[data-change=Modified] { background:#dee9ff; color:#244683 }
 .requirementTimeline { list-style:none; padding:0 0 0 10px }
@@ -1160,7 +1225,7 @@ body {
   .side .evidence.accepted { border-inline-start:5px solid #53895e; padding-inline-start:14px }
   .briefready .draftWarning { position:sticky; top:0; z-index:5; border-inline-start-width:6px; box-shadow:0 5px 14px #1d2a221a }
   .briefready .body:has(.draftWarning) :is(button,textarea,input,summary) { scroll-margin-top:190px }
-  .dark .briefready .reviewNext { background:#1e2c27; border-color:#718b7b; color:#e2f3e9 }
+  .dark .briefready .reviewNext { background:var(--panel); border-color:#474965; color:#efeffa }
 }
 
 @media screen and (min-width:761px) and (max-width:1000px) {
@@ -1202,6 +1267,22 @@ body {
 
 
 /* Review board and evidence sheet */
+.actionMark {
+  display:inline-block; width:1.18em; height:1.18em; margin-inline-end:.5em;
+  vertical-align:-.21em; flex:none; pointer-events:none;
+}
+.briefready .primary .actionMark { color:#f6d66c }
+.dark .briefready .primary .actionMark { color:inherit }
+.briefready details > summary { list-style:none }
+.briefready summary::-webkit-details-marker { display:none }
+.briefready details > summary::before {
+  content:""; display:inline-block; width:1.14em; height:1.14em;
+  margin-inline-end:.58em; vertical-align:-.17em; border-radius:32%;
+  background:linear-gradient(currentColor 0 0) center / 55% 1.6px no-repeat,
+    linear-gradient(currentColor 0 0) center / 1.6px 55% no-repeat,
+    color-mix(in srgb, currentColor 9%, transparent);
+}
+.briefready details[open] > summary::before { background-size:55% 1.6px, 0 0, auto }
 .briefready .reviewIntro h1 { font-size:clamp(30px,3.2vw,40px); overflow-wrap:anywhere }
 .briefready .reviewIntro { min-width:0; flex:1 1 380px }
 .briefready .reviewNext { max-width:100%; padding:9px; background:#e9eddf; border-color:#c9d1bd }
@@ -1212,13 +1293,32 @@ body {
 .briefready .board .piece { min-height:108px; padding:15px; gap:7px }
 .briefready .board .piece .mono,.briefready .side .tag { text-transform:uppercase }
 .briefready .board .piece small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.4 }
-.briefready .side .quote { margin:10px 0 16px }
+.briefready .side .quote {
+  margin:14px 0 6px; padding:12px 16px; font-size:16px; line-height:1.7;
+  background:#dfa92d10; border-inline-start:3px solid #e7b649; border-radius:0 8px 8px 0;
+}
+.briefready .side .whyFinding:not([open]) { margin:0; padding:0; background:none; border:0 }
+.side .whyFinding summary { padding-block:9px }
+.briefready .side .question { margin-top:12px; padding-top:22px }
+.briefready .side .question h2 { margin:10px 0; line-height:1.35; text-wrap:pretty }
+.side .reviewtools > details { margin-block:16px 22px }
+.side .reviewtools > details > summary { padding-block:11px }
+.briefready .side .reviewtools .replyLabel { margin:20px 0 6px; font-size:17px }
+.briefready .side .replyGuide + textarea { margin-top:12px; min-height:96px }
+@media (min-width:900px) {
+  .briefready .layout .side { padding:28px }
+}
 .briefready .side .questionTitle .copyDecision { display:inline-flex; align-items:center; gap:5px; min-height:38px; padding:7px 10px; font-size:13px }
 .questionTitle [role=status]:empty { display:none }
-.briefready .side .replyLabel { margin-bottom:4px }
-.briefready .side .replyGuide { margin:0; font-size:14px; line-height:1.45 }
-.briefready .side .rationale { font-size:15px; line-height:1.5; margin-top:6px }
-.briefready .side .hint { line-height:1.5 }
+.briefready .side .replyGuide { margin:0; font-size:14px; line-height:1.65 }
+.briefready .side .rationale { font-size:15px; line-height:1.6; margin:6px 0 0 }
+.briefready .side .question > .hint { margin:10px 0 4px; line-height:1.55; font-size:14px }
+.briefready .side .questionTitle { gap:6px 16px }
+.briefready .side .fork legend { margin-bottom:6px; font-size:17px; line-height:1.4 }
+.briefready .side .fork .options { gap:10px; margin-top:14px }
+.briefready .side .options label { padding:11px 12px; line-height:1.5 }
+.briefready .side .fork { margin-bottom:16px }
+.briefready .side .fork + .replyLabel { border-top:1px solid #82918255; padding-top:20px }
 .briefready .reviewControls details { padding-block:9px }
 .briefready .layout .side { scroll-margin-top:16px }
 @media (max-width:760px) {
@@ -1239,7 +1339,7 @@ body {
   .briefready .board .piece { padding:10px; min-height:90px }
   .briefready .board .piece strong { font-size:16px }
 }
-.dark .briefready .reviewNext { background:#1e2c27; border-color:#718b7b; color:#e2f3e9 }
+.dark .briefready .reviewNext { background:var(--panel); border-color:#474965; color:#efeffa }
 
 @media screen and (min-width:761px) {
   .briefready .body:has(> .reviewheading) {
@@ -1290,7 +1390,7 @@ body {
 @media screen and (max-width:760px) {
   .briefready .reviewNext { grid-template-columns:minmax(0, 3fr) minmax(0, 2fr) }
   .briefready .reviewNext button:only-child { grid-column:1/-1 }
-  .briefready .reviewNext button { white-space:normal; overflow-wrap:anywhere; line-height:1.3 }
+  .briefready .reviewNext button { white-space:normal; text-wrap:balance; overflow-wrap:anywhere; line-height:1.3 }
   .briefready .reviewNext[data-long=true] { position:static }
   .briefready .layout .side,.briefready .layout :is(button,summary,textarea) { scroll-margin-top:92px }
   .briefready .filters { flex-wrap:wrap; gap:4px; padding:4px 0; overflow:visible }
@@ -1314,6 +1414,7 @@ body {
 }
 .openDecisions span { font-weight:400 }
 #inspector .question h2 { scroll-margin-block:130px }
+#inspector .question { scroll-margin-top:92px }
 @media print {
   .openDecisions,.reviewTip { display:none }
   .draftPreview :is(.briefItem,.briefDecision) { break-after:avoid }

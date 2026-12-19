@@ -80,6 +80,50 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await expect(page.getByRole("button",{name:"Sign in"})).toBeVisible();
 });
 
+test("resuming old and current requests never writes history until an edit", async ({page,baseURL})=>{
+  const name=randomUUID().slice(0,14);
+  const registered=await page.request.post("/api/account",{headers:{origin:baseURL!},data:{
+    name,password:randomUUID(),email:name+"@example.com",action:"register"
+  }});
+  expect(registered.ok()).toBeTruthy();
+  await page.route("**/api/analyse",route=>route.fulfill({status:503,json:{error:"Unavailable"}}));
+  const writes:string[]=[];
+  page.on("request",req=>{
+    if(req.url().endsWith("/api/account") && req.method()==="POST" && req.postDataJSON().action==="version")
+      writes.push(req.postDataJSON().version.manual);
+  });
+  await page.goto("/");
+  const projects=page.locator("header").getByRole("button",{name:"My Projects"});
+  await expect(projects).toBeVisible();
+  await page.locator("#request").fill("Build a directory");
+  await page.getByText("Find the missing pieces").click();
+  await page.getByText("Draft manually").click();
+  await page.locator("#brief").fill("First draft");
+  await expect.poll(()=>writes.length).toBe(1);
+  await page.locator("#brief").fill("Newer draft");
+  await expect.poll(()=>writes.length).toBe(2);
+  await expect(page.locator("footer")).toContainText("Version saved");
+  await page.reload();
+  for(const [i,text] of ["First draft","First draft","Newer draft","First draft"].entries()){
+    await projects.click();
+    const library=page.getByRole("region",{name:"My projects"});
+    await library.getByLabel("Show").selectOption("History");
+    const rows=library.getByRole("article");
+    await expect(rows).toHaveCount(2);
+    await rows.nth(text==="First draft"?1:0).getByText("Resume",{exact:true}).click();
+    if(i) await page.locator("dialog.confirmation").getByRole("button",{name:"Open version"}).click();
+    await expect(page.locator("#brief")).toHaveValue(text);
+    await page.waitForTimeout(1200); // Beyond the 900 ms autosave delay.
+    expect(writes).toEqual(["First draft","Newer draft"]);
+  }
+  await page.locator("#brief").fill("Edited from first draft");
+  await expect.poll(()=>writes).toEqual(["First draft","Newer draft","Edited from first draft"]);
+  await expect(page.locator("footer")).toContainText("Version saved");
+  await projects.click();
+  await expect(page.getByText("Save current version")).toBeDisabled();
+  await expect(page.locator(".projectSheet")).toHaveCount(3);
+});
+
 test("New Project opens a blank request and protects unsaved work",async ({page})=>{
   await page.route("**/api/account**",route=>route.fulfill({json:{name:"tester",versions:[]}}));
   await page.setViewportSize({width:375,height:812});

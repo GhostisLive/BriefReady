@@ -150,7 +150,7 @@ test("review pairs evidence with a two-column decision board", async ({page}) =>
   await expect(board.locator(".selected")).toHaveCSS("background-color","rgb(246, 214, 108)");
   const widths = await board.locator(".piece").evaluateAll(cards => cards.map(card => card.clientWidth));
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
-  await expect(inspector.locator(".quote")).toHaveCSS("font-family",/Georgia/);
+  await expect(inspector.locator(".quote")).toHaveCSS("font-family",/Inter Variable/);
   await page.setViewportSize({width:520,height:900});
   const mobileBoard = (await board.boundingBox())!;
   expect((await inspector.boundingBox())!.y).toBeGreaterThan(mobileBoard.y + mobileBoard.height);

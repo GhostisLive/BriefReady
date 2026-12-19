@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionMark } from "./ActionMark";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirmation } from "./Confirmation";
 import Account, { AccountError, accountAction } from "./Account";
@@ -13,6 +14,24 @@ function clearGuest() {
 }
 type Screen = "Request" | "Review" | "Brief";
 type Snapshot = { id:string; revision:string; archived:boolean; created:number; project: Project; manual: string | null; stale: boolean; draft: string; status: string };
+
+type Work = Pick<Snapshot,"project"|"manual"|"stale">;
+
+function sameWork(a:Work | undefined,b:Work) {
+  return !!a && a.manual===b.manual && a.stale===b.stale &&
+    (a.project===b.project || JSON.stringify(a.project)===JSON.stringify(b.project));
+}
+
+// Newest first. Preserve deliberate reversions (A → B → A) and archive events.
+function distinctHistory(versions:Snapshot[]) {
+  const previous=new Map<string,Snapshot>();
+  return versions.filter(version=>{
+    const newer=previous.get(version.id);
+    previous.set(version.id,version);
+    return !newer || newer.archived!==version.archived || newer.draft!==version.draft ||
+      newer.status!==version.status || !sameWork(newer,version);
+  });
+}
 
 function titledVersion(version:Snapshot, title:string) {
   const project = {...version.project,title};
@@ -177,11 +196,12 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
     const timer = setInterval(()=>setElapsed(Math.floor((Date.now()-start)/1000)),1000);
     return ()=>clearInterval(timer);
   },[analysis]);
+  const retryUntil = useRef(0);
   const [retryIn, setRetryIn] = useState(0);
   const busy = saving || !!analysis;
   useEffect(() => {
     if (!retryIn) return;
-    const timer = setTimeout(() => setRetryIn(retryIn - 1), 1000);
+    const timer = setTimeout(() => setRetryIn(Math.max(0, Math.ceil((retryUntil.current - Date.now()) / 1000))), 1000);
     return () => clearTimeout(timer);
   }, [retryIn]);
   const [manual, setManual] = useState<string | null>(null);
@@ -243,6 +263,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
   const eligible = pieces.filter(p => candidate(p));
   const selectedDeliverables = eligible.filter(p => p.reviewed);
   const draft = String(stale && project ? compose(project,answers) : manual ?? (project ? compose(project,answers) : ""));
+  const history = useMemo(()=>distinctHistory(versions),[versions]);
   const latest = useMemo(()=>{
     const seen = new Set<string>();
     return versions.filter(version=>{
@@ -252,7 +273,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
     });
   },[versions]);
   const active = latest.find(version=>version.id===projectId);
-  const visible = (filter==="History" ? versions : latest).filter(version=>{
+  const visible = (filter==="History" ? history : latest).filter(version=>{
     if (filter!=="History" && version.archived!==(filter==="Archived")) return false;
     const query = search.trim().toLowerCase();
     if (!query) return true;
@@ -273,14 +294,20 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
     project, manual, stale, draft, id:projectId, archived:false,
     status: stale ? "Rebuild needed" : !project.pieces.length ? (project.dismissed?.length ? "All dismissed" : "Manual draft") : remaining ? remaining===1 ? "1 open decision" : remaining+" open decisions" : "Ready for review"
   }),[project,manual,stale,draft,projectId,remaining]);
+  // Reading an older revision must not promote it to the latest version.
+  const [opened,setOpened] = useState<Snapshot|null>(null);
+  const edited = !!snapshot && !sameWork(active,snapshot) &&
+    !(opened && opened.id===projectId && sameWork(opened,snapshot));
+  const saveWork = useCallback(async (version:Snapshot)=>{
+    if (await save(version)) setOpened(current=>current===opened ? null : current);
+  },[save,opened]);
   const checkpoint = useCallback(()=>{
-    if (!snapshot) return;
+    if (!snapshot || !edited) return;
     const id = snapshot.id || crypto.randomUUID();
     setProjectId(id);
-    save({...snapshot,id,revision:crypto.randomUUID(),created:Date.now()});
-  },[snapshot,save]);
-  const dirty = !!(name && snapshot && !snapshot.project.demo && !active?.archived &&
-    (active?.project!==snapshot.project || active.manual!==snapshot.manual || active.stale!==snapshot.stale));
+    void saveWork({...snapshot,id,revision:crypto.randomUUID(),created:Date.now()});
+  },[snapshot,saveWork,edited]);
+  const dirty = !!(name && edited && !snapshot?.project.demo && !active?.archived);
   useEffect(()=>{
     if (!dirty || renaming || deleting || offline || expired || failedVersion || sync.startsWith("Saving")) return;
     const timer = setTimeout(checkpoint,900);
@@ -288,7 +315,6 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
   },[dirty,checkpoint,renaming,deleting,offline,expired,failedVersion,sync]);
   const syncing = sync.startsWith("Saving");
   const requestChanged = !!input.trim() && input!==saved && input!==project?.source && !demo;
-  const edited = !!snapshot && (active?.project!==snapshot.project || active.manual!==manual || active.stale!==stale);
   const unsaved = !!(syncing || failedVersion || requestChanged || edited || (demo && sample?.source!==input));
   const saveNotice = syncing || failedVersion ? sync : !project && !library ? "" : dirty ? "Unsaved changes" :
     active?.archived ? "Archived · Autosave paused" : edited && demo ? "Example · Save manually" : sync;
@@ -375,7 +401,10 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         if (response.status===401 && name) expire();
         if (response.status === 429) {
           const seconds = Number(response.headers.get("Retry-After"));
-          if (Number.isSafeInteger(seconds) && seconds > 0) setRetryIn(seconds);
+          if (Number.isSafeInteger(seconds) && seconds > 0) {
+            retryUntil.current = Date.now() + seconds * 1000;
+            setRetryIn(seconds);
+          }
         }
         const result = await response.json().catch(() => { throw new Error("The analysis service returned an unreadable response."); });
         signal.throwIfAborted();
@@ -512,8 +541,8 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           if(sync.includes("deleted")) {
             const id=crypto.randomUUID();
             if(snapshot?.id===failedVersion.id) setProjectId(id);
-            void save({...failedVersion,id,revision:crypto.randomUUID(),created:Date.now()});
-          } else void save(failedVersion);
+            void saveWork({...failedVersion,id,revision:crypto.randomUUID(),created:Date.now()});
+          } else void saveWork(failedVersion);
         }}>{sync.includes("deleted") ? "Save as new copy" : "Retry save"}</button>}
       </section>}
     {!library && <>
@@ -535,7 +564,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           setFailed(false);
           notify("");
           requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(".intake .submit")?.focus());
-        }}>Try the clinic example offline →</button>}
+        }}><ActionMark kind="puzzle"/>Try the clinic example offline</button>}
         <div className="previewtiles" aria-hidden="true">
           <span className="scopePiece"/>
           <span className="middlePiece"/>
@@ -561,7 +590,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           <p>Include the expected deliverables, timing and who supplies the content. Leave unknown details open for review.</p>
           {input.trim() && <p>{/budget|cost|price|[$£€₹]/i.test(input) ? "Budget mentioned" : "Consider adding a budget range"} · {/deadline|by |launch|week|month|date/i.test(input) ? "Timing mentioned" : "Consider adding a target date"}</p>}
         </details>}
-        <textarea id="request" ref={request} aria-describedby="privacy count" placeholder="Paste your client’s request here…" maxLength={10000} disabled={busy} value={input} onChange={e => {setInput(e.target.value); setRequestError(false); setFailed(false); notify("");}}/>
+        <textarea id="request" ref={request} aria-describedby="privacy count" placeholder="Paste your client’s request here…" maxLength={10000} disabled={busy} value={input} onChange={e => {setInput(e.target.value); setRetryIn(0); setRequestError(false); setFailed(false); notify("");}}/>
         <div id="count" className="count">{input.length >= 9500 && <strong>{10000-input.length} {input.length === 9999 ? "character" : "characters"} left · </strong>}{input.length.toLocaleString("en-US")} / 10,000</div>
         <div className="disclosure" id="privacy">{demo ? <>Offline preview · Uses prepared findings. <button type="button" className="link" onClick={() => {setSample(null); setFailed(false); if (input === sample.source) setInput(previous); notify("");}}>Use live analysis</button></> : <><strong>Remove sensitive details first.</strong> Live analysis sends your request to Groq (GPT-OSS).</>}</div>
         {!demo && /[\w.+-]+@[\w.-]+\.\w+|(?:\d[ ()+-]*){9,}|(?:password|api key|secret)\s*[:=]/i.test(input) &&
@@ -585,7 +614,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         </p>
         {failed && !demo && !busy && <p className="recovery">Your request is still here. {recovery || "Try again or start a draft using the original text."}</p>}
         <button className="primary fullwidth submit" disabled={busy || (!demo && (offline || expired || retryIn > 0))}>
-          {analysis ? "Analysing request…" : !demo && retryIn ? `Retry in ${retryIn}s` : failed && !demo ? "Retry analysis" : "Find the missing pieces →"}
+          {analysis ? "Analysing request…" : !demo && retryIn ? `Retry in ${retryIn}s` : failed && !demo ? "Retry analysis" : <><ActionMark kind="puzzle"/>Find the missing pieces</>}
         </button>
         {analysis && <button type="button" className="outline" onClick={() => analysis.abort()}>Stop analysis</button>}
         {(failed || offline || expired) && !demo && <button type="button" className="outline" disabled={busy || !input.trim()} onClick={async () => {
@@ -691,7 +720,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
       })}</article>
       {!preview && <textarea id="brief" ref={editor} value={manual ?? draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}</div>
       <div className="actions flex briefactions"><span role="status">{notice}</span>
-      <div>{hasReview && <button className="outline" onClick={regenerate}>Rebuild from review</button>}<button className="primary" onClick={() => requestExport(()=>copy("brief"))}>{copied === "brief" ? "Brief copied" : "Copy brief ↗"}</button></div></div>
+      <div>{hasReview && <button className="outline" onClick={regenerate}>Rebuild from review</button>}<button className="primary" onClick={() => requestExport(()=>copy("brief"))}>{copied === "brief" ? "Brief copied" : <><ActionMark kind="copy"/>Copy brief</>}</button></div></div>
       {pieces.length > 0 && <section className="paper reviewtools checklist">
         <div className="flex checklistHeading">
           <h2>Reviewed deliverables</h2>
@@ -742,7 +771,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
       <div className="libraryHeading"><LibraryTitle/>{newProject}</div>
       <div className="libraryBar">
         <span>Active projects save automatically. Save examples manually.</span>
-        {project && <button className="outline" disabled={syncing || offline || expired || !!failedVersion} onClick={checkpoint}>Save current version</button>}
+        {project && <button className="outline" disabled={!edited || syncing || offline || expired || !!failedVersion} onClick={checkpoint}>Save current version</button>}
       </div>
       <LibraryFilters label="Search projects" value={search} onSearch={setSearch}>
         <label>Show<select value={filter} onChange={e=>setFilter(e.target.value)}><option>Active</option><option>Archived</option><option>History</option></select></label>
@@ -756,7 +785,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         {search ? <button className="link" onClick={()=>setSearch("")}>Clear search</button> :
           filter==="Archived" ? <p>Projects you archive appear here. Restore them whenever you need them.</p> :
           <><p>Analyse a request or save an example to see it here.</p>
-            <button className="outline" onClick={() => navigate("Request")}>Go to request →</button></>}
+            <button className="outline" onClick={() => navigate("Request")}><ActionMark kind="brief"/>Go to request</button></>}
       </div>}
       {visible.map(version => <article className="paper projectSheet" key={version.revision}>
         <div className="libraryRow">
@@ -764,12 +793,13 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           <span className="projectStatus" data-ready={version.status==="Ready for review"}>{version.status==="1 open decisions" ? "1 open decision" : version.status}</span>
         </div>
         <small>{version.project.demo ? "Example" : "Client request"} · <SavedTime created={version.created}/></small>
-        <VersionProgress version={version} versions={filter==="History" ? [version] : versions}/>
+        <VersionProgress version={version} versions={filter==="History" ? [version] : history}/>
         <p>{version.project.source}</p>
         <div className="libraryActions">
         <button className="primary" onClick={async () => {
           if ((project || input.trim()) && !await ask({title:"Open saved version?", message:unsaved ? "Opening this version will discard unsaved changes in your workspace." : "This version will replace the current project in your workspace.", action:"Open version", destructive:unsaved})) return;
           setDismissedSave(savedRevision);
+          setOpened(version);
           setProject(version.project);
           setProjectId(version.id);
           setUndo(null);
@@ -859,6 +889,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           setRenaming(false);
           if (!success) return setRenameError("Could not save this name. Check your connection and try again.");
           if (current) {
+            setOpened(null);
             setProject(renamed.project);
             setUndo(previous=>previous && {...previous,title});
           }
@@ -958,7 +989,7 @@ function ScopeChanges({before,after,draft}:{before:Snapshot;after:Project;draft:
     {!!(added.length || removed.length || proposals.length) && <p className="scopeNotice">
       Review the estimate · {added.length} added · {removed.length} removed · {proposals.length} lines to check
     </p>}
-    <p>Estimation blockers · {from.blockers} → {to.blockers} · {to.total ? to.blockers ? "Resolve before estimating" : "Ready to estimate" : "No active decisions"}</p>
+    <p>Estimation blockers · {from.blockers} before, {to.blockers} now · {to.total ? to.blockers ? "Resolve before estimating" : "Ready to estimate" : "No active decisions"}</p>
     {changes.map((change,i)=><div className="scopeDelta" key={i}>
       <span className="changeFlag" data-change={change.kind}>{change.kind}</span>
       <b>{change.name}</b> {change.detail}

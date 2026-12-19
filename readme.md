@@ -107,7 +107,7 @@ The app can process some structured requests locally. Other live requests send t
 | Stage | Implementation | Responsibility |
 |---|---|---|
 | Request | [Workspace.tsx](src/features/review/Workspace.tsx) | React manages the draft, offline examples and session navigation. |
-| API | [POST /api/analyse](src/app/api/analyse/route.ts) | The Next.js route validates input, applies per-instance limits and returns errors the UI can act on. |
+| API | [POST /api/analyse](src/app/api/analyse/route.ts) | The Next.js route validates input, checks local rules before reserving provider capacity and returns errors the UI can act on. |
 | Extraction | [Groq adapter](src/lib/ai/groq.ts) | Requests structured findings and retries recoverable generation failures within a shared timeout. |
 | Evidence | [Domain validation](src/lib/domain/brief.ts) | Zod checks the draft structure, question links and quotation offsets against the source. |
 | Review | [Assembly.tsx](src/features/review/Assembly.tsx) | Users compare interpretations, edit questions and verify client replies against the original request. |
@@ -128,7 +128,8 @@ The app can process some structured requests locally. Other live requests send t
 - Guest recovery is off by default. Select **Keep draft after refresh in this tab** on Request, then **Restore guest draft** after a reload. Clearing the checkbox removes the stored copy.
 - Input is limited to 10,000 characters. Provider availability, quota and response quality vary. After a failed analysis, retry or draft manually from the retained request.
 - Exact quotations establish where wording came from. They cannot prove that the interpretation is right. Review missing decisions, conflicts and checklist suggestions before sharing.
-- Rate limits apply per server instance. A scaled deployment needs shared enforcement.
+- Live analysis allows 4 jobs per browser session and 12 total per rolling minute. Each job can use two provider calls. [Configure Supabase shared limits](docs/cloud-release.md#shared-analysis-limits) for multiple instances. Standalone mode without a limit secret enforces both caps per process. Local rules and cache hits consume no slots.
+- A worker can hold up to 64 successful analysis results, including evidence quotes, in memory for 30 seconds. Reuse requires the same session cookie, model and exact request. Avoid pasting secrets.
 
 ## Verification
 

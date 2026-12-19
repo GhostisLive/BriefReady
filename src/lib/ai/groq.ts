@@ -26,17 +26,17 @@ type Evaluation = {variant:"standard"|"coverage"; tokens:number; responses:numbe
 // Use a local pass only when every clause can be accounted for.
 export function structuredRequest(text:string) {
   const body=text.trim().replace(/^for (?:our|my|the) (?:[\w-]+ ){0,4}(?:website|app|portal|platform|store|site)[.:]\s+/i,"");
-  const clauses=body.split(/[.;\n]+|,?\s+and\s+(?=(?:add|show|include|display|provide|publish|build|create|enable)\b)/i).map(c=>c.trim()).filter(Boolean);
+  const clauses=body.replace(/^\s*[-•*]\s+/gm,"").split(/[.;\n]+|,?\s+and\s+(?=(?:add|show|include|display|provide|publish|build|create|enable)\b)/i).map(c=>c.trim()).filter(Boolean);
   if(clauses.length<2 || clauses.length>50 || clauses.some(c=>c.length>80 || text.indexOf(c)!==text.lastIndexOf(c))) return;
   const findings:Finding[]=[];
   for(const quote of clauses) {
     const end=text.indexOf(quote)+quote.length;
     const punctuation=/^[.;]/.exec(text.slice(end))?.[0] ?? "";
     const base={quote:quote+punctuation,topic:quote,conflict:false,fork:null,question:"",status:"confirmed" as const};
-    if(/^(?:add|show|display|provide|publish|include|build|create|enable) (?:the |an? )?[a-z][a-z -]{1,64}$/i.test(quote)
+    if(/^(?:please )?(?:add|show|display|provide|publish|include|build|create|enable|embed|implement|list) (?:the |an? )?[a-z][a-z -]{1,64}$/i.test(quote)
       && !/\b(?:and|or|but|only|instead|unless|if|may|maybe|later|optional|not|no|without|except|after|before|when|sample|example|existing|exclude|avoid|never|possible|pending|prohibited|out of scope|requires|depends|should|must|might|could|can|defer|subject to|do not)\b/i.test(quote))
       findings.push({...base,category:"deliverable"});
-    else if(/^(?:exclude|omit|avoid|no|do not include) [a-z -]+$/i.test(quote) && !/\b(?:but|unless|except|if|then|and)\b/i.test(quote))
+    else if(/^(?:exclude|omit|avoid|no|do not include|skip|leave out) [a-z -]+$/i.test(quote) && !/\b(?:but|unless|except|if|then|and)\b/i.test(quote))
       findings.push({...base,category:"constraint"});
     else if(/^(?:launch|ship|deliver|finish) by (?:january|february|march|april|may|june|july|august|september|october|november|december) (?:[1-9]|[12]\d|3[01])(?: \d{4})?$/i.test(quote))
       findings.push({...base,category:"timing"});
@@ -50,7 +50,7 @@ export function structuredRequest(text:string) {
   return validate(text,{findings,conflicts:[]});
 }
 
-export async function analyse(text: string, evaluation?: Evaluation) {
+export function localAnalysis(text:string) {
   const structured=structuredRequest(text);
   if(structured) return structured;
   // Unqualified lists of known features need no model call.
@@ -62,6 +62,13 @@ export async function analyse(text: string, evaluation?: Evaluation) {
       return validate(text,{conflicts:[],findings:parts.map(quote=>({quote,topic:quote,status:"confirmed",category:"deliverable",fork:null,question:"",conflict:false}))});
     }
   }
+}
+
+export async function analyse(text:string,evaluation?:Evaluation) {
+  return localAnalysis(text) ?? analyseWithProvider(text,evaluation);
+}
+
+export async function analyseWithProvider(text:string,evaluation?:Evaluation) {
   const signal = AbortSignal.timeout(30000);
   let extracted: Extraction;
   try {
@@ -76,7 +83,9 @@ export async function analyse(text: string, evaluation?: Evaluation) {
     return (await extract(text, signal, "review", evaluation, extracted.findings)).draft;
   } catch(error) {
     // A service outage during review must never silently approve the first pass.
-    if (!(error instanceof ProviderError && error.status>=500) || evaluation) throw error;
+    const unavailable=(error instanceof ProviderError && error.status>=500) ||
+      (error instanceof Error && error.name==="TimeoutError");
+    if (!unavailable || evaluation) throw error;
     const {findings}=extracted.draft;
     const questions=[...extracted.draft.questions];
     const pending=findings.map(f=>{

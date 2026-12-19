@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionMark } from "./ActionMark";
 import { diffWordsWithSpace } from "diff";
 import { Fragment, useState } from "react";
 import { decisionProgress, updatePieces, recordChange, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
@@ -275,10 +276,11 @@ export default function Assembly({ project, answers, selected: active, select, c
   function moveTo(target: Piece) {
     select(target.key);
     requestAnimationFrame(()=>{
-    const inspector = document.getElementById("inspector");
-    const mobile = window.matchMedia("(max-width: 760px)").matches;
-    inspector?.focus({preventScroll:true});
-    inspector?.scrollIntoView({block:mobile ? "start" : "nearest"});
+      const inspector = document.getElementById("inspector");
+      const mobile = window.matchMedia("(max-width: 760px)").matches;
+      inspector?.focus({preventScroll:true});
+      const targetSection = mobile ? inspector?.querySelector(".question") : inspector;
+      targetSection?.scrollIntoView({block:mobile ? "start" : "nearest"});
     });
   }
   function reveal(target: Piece) {
@@ -305,8 +307,8 @@ export default function Assembly({ project, answers, selected: active, select, c
         <p>{!pieces.length ? "Add or restore a requirement to begin." : open && !blockers.length ? "You can estimate now. Review the remaining details before starting work." : open ? open+" of "+pieces.length+" decisions still need clarification." : "All decisions are covered. Check the brief before sharing it."}</p>
       </div>
       <div className="reviewNext" data-long={!!next && next.name.length>32} role="group" aria-label="Recommended next step">
-        {next && <button className="primary" onClick={() => reveal(next)}>{next.reply ? "Check reply" : "Review next"} · {next.name} →</button>}
-        <button className={next ? "outline" : "primary"} onClick={brief}>Open project brief →</button>
+        {next && <button className="primary" onClick={() => reveal(next)}><ActionMark kind="review"/>{next.reply ? "Check reply" : "Review next"} · {next.name}</button>}
+        <button className={next ? "outline" : "primary"} onClick={brief}><ActionMark kind="brief"/>Open project brief</button>
       </div>
     </div>
     {!hideTip && open>0 && !Object.keys(answers).length && <div className="reviewTip">
@@ -319,7 +321,7 @@ export default function Assembly({ project, answers, selected: active, select, c
         <div className="readinessBody">
           <p>{pieces.length ? "You can estimate once all blockers are resolved. Preferences and development details can stay open." : "Add or restore a requirement to assess readiness."}</p>
           {blockers.map(item=><button className="outline" key={item.key} onClick={()=>reveal(item)}>
-            <b>{item.name} →</b><span>{blockerReason(item) || item.question}</span>
+            <b><ActionMark kind="review"/>{item.name}</b><span>{blockerReason(item) || item.question}</span>
           </button>)}
           {dependencies.length>0 && <><b>Unresolved dependencies</b>
             {dependencies.map(item=><button key={item.key} className="outline" onClick={()=>reveal(item)}>{item.name} · {priority(item)}</button>)}
@@ -403,7 +405,7 @@ export default function Assembly({ project, answers, selected: active, select, c
             ? <ClientQuestion key={piece.key + piece.question} text={piece.question}/>
             : <h2 tabIndex={-1}>{piece.question || piece.name}</h2>}
           {!piece.reply?.reviewed && (piece.edit || !piece.evidence.some(e=>e.quote===piece.why)) && <p className="rationale">{piece.edit ?? piece.why}</p>}
-        {linked.length>0 && <nav className="linkedDecisions" aria-label="Linked decisions"><b>Linked decisions</b>{linked.map(other=><button className="outline" key={other.key} onClick={()=>reveal(other)}>{other.name} →</button>)}</nav>}
+        {linked.length>0 && <nav className="linkedDecisions" aria-label="Linked decisions"><b>Linked decisions</b>{linked.map(other=><button className="outline" key={other.key} onClick={()=>reveal(other)}><ActionMark kind="link"/>{other.name}</button>)}</nav>}
           <Inspector key={selected} pieces={project.pieces} piece={piece} update={update}/>
         </div>
         <button className="link" onClick={()=>{
@@ -415,7 +417,7 @@ export default function Assembly({ project, answers, selected: active, select, c
             Back to decision
           </button>
           {piece.reply?.reviewed && piece.answerDraft===undefined && (!queue.length || !next) &&
-            <button className="primary" onClick={()=>next ? reveal(next) : brief()}>{next ? "Continue review" : "Go to brief"} →</button>}
+            <button className="primary" onClick={()=>next ? reveal(next) : brief()}><ActionMark kind={next ? "review" : "brief"}/>{next ? "Continue review" : "Go to brief"}</button>}
           {queue.length > 0 && <>
           <button className="link" disabled={position <= 0} onClick={() => moveTo(queue[position-1])}>Previous open</button>
           <button className={position<0 ? "primary" : "link"} disabled={position === queue.length-1} onClick={() => moveTo(queue[position+1])}>Next open{position<0 && queue[0] ? " · "+queue[0].name : ""}</button>

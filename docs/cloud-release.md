@@ -23,3 +23,15 @@ Run `node --env-file=.env.local tests/cloud-access.mjs` to check public access w
 ## Live history check
 
 Use a dedicated confirmed test account. Set BRIEFREADY_TEST_EMAIL and BRIEFREADY_TEST_PASSWORD only in ignored .env.local. With the cloud build enabled, run `npm run start -- --hostname 127.0.0.1 --port 3200` and then `node --env-file=.env.local tests/cloud-history.mjs` in a second terminal. This creates one disposable project, signs in twice, verifies revision order and idempotency, deletes the project and checks rejection of a stale save. A deletion marker remains. No client requests are sent to Groq.
+
+## Shared analysis limits
+
+Apply `supabase/migrations/20261219062013_shared_analysis_limits.sql` once. The supplied database already has this migration and the digest matching the local server secret. Use that same server-only `BRIEFREADY_LIMIT_SECRET` on all workers for this project. Never expose it through a public variable.
+
+For a new project generate a random secret with `openssl rand -hex 32` and store it in the hosting secret manager. With that value exported as BRIEFREADY_LIMIT_SECRET, run `printf %s "$BRIEFREADY_LIMIT_SECRET" | openssl dgst -sha256`. Register only the resulting 64 hexadecimal characters in the SQL editor.
+
+```sql
+insert into briefready_private.analysis_key(digest) values ('<hex digest>');
+```
+
+The counter stores session hashes and expirations. The next reservation removes expired rows. Browser cookie resets create new sessions, so the shared 12-job cap remains essential. Missing credentials in cloud mode or a failed quota check returns HTTP 503 for live analysis. Local parsing and manual drafting remain available. Verify a fifth distinct provider request returns HTTP 429 with Retry-After while a second browser can still submit.

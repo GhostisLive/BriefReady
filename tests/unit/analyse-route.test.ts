@@ -161,10 +161,10 @@ it("shares concurrent repeats, releases failed work and rejects broken UTF-8",as
   const {POST:submit}=await import("../../src/app/api/analyse/route");
   const fetch=vi.fn(async()=>new Response(null,{status:503}));
   vi.stubGlobal("fetch",fetch);
-  const responses=await Promise.all([submit(request()),submit(request())]);
+  const responses=await Promise.all([submit(browserRequest()),submit(browserRequest())]);
   expect(await responses[0].text()).toBe(await responses[1].text());
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect((await submit(request())).headers.get("Server-Timing")).toMatch(/analysis;dur=/);
+  expect((await submit(browserRequest())).headers.get("Server-Timing")).toMatch(/analysis;dur=/);
   expect(fetch).toHaveBeenCalledTimes(2);
   const bytes=new TextEncoder().encode('{"text":"x"}');
   bytes[9]=255;
@@ -180,4 +180,54 @@ it("returns machine-readable requirement blockers for a structured request",asyn
   expect(estimation).toMatchObject({ready:false,blockerCount:1});
   expect(estimation.blockers[0]).toMatchObject({category:"timing",requirementId:findings.find((f:{category:string})=>f.category==="timing").id});
   expect(estimation.blockers[0].reason).toMatch(/schedule/);
+});
+
+function browserRequest(id="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",text="Add a map.") {
+  const req=request(JSON.stringify({text}));
+  req.headers.set("Cookie","briefready_analysis="+id);
+  return req;
+}
+
+it("reserves capacity for other browsers and keeps local analysis available during limits",async()=>{
+  vi.resetModules();
+  vi.stubEnv("GROQ_API_KEY","test");
+  const {POST:submit}=await import("../../src/app/api/analyse/route");
+  const fetch=vi.fn(async()=>new Response(null,{status:503}));
+  vi.stubGlobal("fetch",fetch);
+  for(let i=0;i<4;i++) expect((await submit(browserRequest())).status).toBe(503);
+  const blocked=await submit(browserRequest());
+  expect(blocked.status).toBe(429);
+  expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect((await submit(browserRequest(crypto.randomUUID()))).status).toBe(503);
+  const local=await submit(browserRequest(undefined,"• Please embed a map\n• List opening hours\n• Leave out payments"));
+  expect(local.status).toBe(200);
+  expect((await local.json()).findings.map((f:{category:string})=>f.category)).toEqual(["deliverable","deliverable","constraint"]);
+  expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+it("reuses successful drafts only within one session for 30 seconds",async()=>{
+  vi.resetModules();
+  vi.stubEnv("GROQ_API_KEY","test");
+  const {POST:submit}=await import("../../src/app/api/analyse/route");
+  const content=JSON.stringify({findings:[{category:"deliverable",status:"confirmed",quote:"Add a map.",question:"",topic:"Map",conflict:false,fork:null}]});
+  const fetch=vi.fn(async()=>Response.json({choices:[{message:{content}}]}));
+  vi.stubGlobal("fetch",fetch);
+  vi.useFakeTimers();
+  try {
+    expect((await submit(browserRequest())).status).toBe(200);
+    expect((await submit(browserRequest())).status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await submit(browserRequest(crypto.randomUUID()));
+    expect(fetch).toHaveBeenCalledTimes(4);
+    vi.advanceTimersByTime(31000);
+    await submit(browserRequest());
+    expect(fetch).toHaveBeenCalledTimes(6);
+    fetch.mockRejectedValueOnce(new DOMException("expired","TimeoutError"));
+    const timeout=await submit(browserRequest(crypto.randomUUID()));
+    expect(timeout.status).toBe(504);
+    fetch.mockResolvedValueOnce(Response.json({choices:[{message:{content}}]}))
+      .mockRejectedValueOnce(new DOMException("expired","TimeoutError"));
+    const recovered=await submit(browserRequest(crypto.randomUUID()));
+    expect((await recovered.json()).findings[0].status).toBe("unclear");
+  } finally { vi.useRealTimers(); }
 });

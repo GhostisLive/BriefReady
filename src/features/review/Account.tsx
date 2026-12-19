@@ -22,6 +22,7 @@ function PasswordField({mode,cloud=false,error}:{cloud?:boolean;mode:"login"|"re
     <label htmlFor="accountPassword">{mode==="reset" ? "New password" : "Password"}</label>
     <div>
       <input id="accountPassword" name="password" type={revealed ? "text" : "password"} required
+        placeholder={mode==="login" ? "Enter your password" : "Choose a password"}
         minLength={minimum} maxLength={128} autoComplete={mode==="login" ? "current-password" : "new-password"}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "passwordError" : mode==="login" ? undefined : "passwordHint"}/>
@@ -85,10 +86,6 @@ export default function Account({name,setName,busy,cloud,unsaved,onExit}:{onExit
   }
   const content = <>
       <div className="flex">
-        {!name && <svg className="authIcon" width="28" height="28" viewBox="0 0 24 24" fill="#f6d66c" stroke="#253e34" strokeWidth="1.6" aria-hidden="true">
-          {recovering ? <><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none"/><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M12 14v4"/></> :
-            <><circle cx="10" cy="7" r="4.5"/><path d="M2 21a8 7 0 0 1 16 0Z"/>{register && <path d="M20 6v7m-3.5-3.5h7" stroke="currentColor"/>}</>}
-        </svg>}
         <h2 id="accountTitle">{recovering && resetEmail ? "Reset password" : panel || (register ? "Create account" : "Sign in")}</h2>
           <button className="link closeAccount" aria-label="Close" disabled={waiting} onClick={()=>modal.current?.close()}>
             <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14"/></svg>
@@ -141,7 +138,7 @@ export default function Account({name,setName,busy,cloud,unsaved,onExit}:{onExit
             <label>Current password<input type="password" name="password" required autoComplete="current-password"/></label>
           </> : recovering && !resetEmail ? <>
             <p>Enter your account email to get {cloud ? "password reset instructions" : "a password reset code"}.</p>
-            <label>Account email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>
+            <label>Account email<input name="email" type="email" placeholder="you@example.com" autoComplete="email" required maxLength={254}/></label>
           </> : <>
             {name ? <div className="verificationAddress">
               <p>{codeSent ? "Check your inbox for the code sent to" : "Send a verification code to"}</p>
@@ -201,12 +198,11 @@ export default function Account({name,setName,busy,cloud,unsaved,onExit}:{onExit
           modal.current?.close();
         });
       }}>
-        {resetDone ? <p role="status">Password changed. Sign in with your new password.</p> :
-          <p>{register ? "Save your briefs and keep track of every revision." : "Pick up where you left off in My Projects."}</p>}
-        {(cloud || register) && <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}
+        {resetDone && <p role="status">Password changed. Sign in with your new password.</p>}
+        {(cloud || register) && <label>Email<input name="email" type="email" placeholder="you@example.com" autoComplete="email" required maxLength={254}
           aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? "emailError" : undefined}/></label>}
         {errors.email && <small id="emailError" role="alert">{errors.email}</small>}
-        {(!cloud || register) && <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required pattern="[A-Za-z0-9_\-]{3,32}" aria-describedby={register ? "usernameHint" : undefined} title="3–32 letters, numbers, underscores or hyphens"/></label>}
+        {(!cloud || register) && <label>Username<input name="username" placeholder={register ? "Choose a username" : "Your username"} autoComplete="username" autoCapitalize="none" required pattern="[A-Za-z0-9_\-]{3,32}" aria-describedby={register ? "usernameHint" : undefined} title="3–32 letters, numbers, underscores or hyphens"/></label>}
         {register && <small id="usernameHint">3–32 letters, numbers, underscores or hyphens</small>}
         <PasswordField cloud={cloud} mode={register ? "register" : "login"} error={errors.password}/>
         {emailLogin && message && <p role="alert">{message}</p>}

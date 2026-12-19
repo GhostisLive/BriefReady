@@ -1,25 +1,22 @@
 import { estimation, liveProject } from "../../../features/review/project";
-import { analyse, structuredRequest, IncompleteOutput, InvalidEvidence, InvalidJson, ProviderError } from "../../../lib/ai/groq";
+import { analyseWithProvider, localAnalysis, IncompleteOutput, InvalidEvidence, InvalidJson, ProviderError } from "../../../lib/ai/groq";
 import { sourceSchema } from "../../../lib/domain/brief";
 
-// Per-instance budget; use a shared deployment limit when scaling beyond one instance.
-let reset = 0, calls = 0, providerRetryAt = 0;
+import {analysisLimit,limited,digest,sessionId,sessionCookie} from "../../../lib/server/analysis-limit";
 
-function providerLimit() {
-  const seconds = Math.ceil((providerRetryAt - Date.now()) / 1000);
-  if (seconds <= 0) return Response.json({error:"Provider limit reached. Try again later."}, {status:429});
-  const error = `Provider limit reached. Retry in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
-  return Response.json({error}, {status:429, headers:{"Retry-After":String(seconds)}});
-}
-
+const cache=new Map<string,{body:string;expires:number}>();
 const failures=new Map<number,number>();
 const timings = new Map<number,number[]>();
-// In-flight repeats share one budget slot. Never retain completed requests.
+// Each browser can reuse a verified response briefly on this worker.
 const pending = new Map<string,Promise<Response>>();
 
 export async function POST(req: Request) {
   const start = performance.now();
-  const response = await handleAnalysis(req);
+  const id=sessionId(req);
+  const response = await handleAnalysis(req,digest(id));
+  response.headers.set("Cache-Control","private, no-store");
+  response.headers.append("Set-Cookie",sessionCookie+"="+id+"; Path=/; HttpOnly; SameSite=Lax"+
+    (req.url.startsWith("https:")?"; Secure":""));
   const status = response.status;
   const elapsed=performance.now()-start;
   response.headers.set("Server-Timing","analysis;dur="+elapsed.toFixed(1));
@@ -42,7 +39,7 @@ export async function POST(req: Request) {
   return response;
 }
 
-async function handleAnalysis(req: Request) {
+async function handleAnalysis(req: Request,visitor:string) {
   const error = (message: string, status: number) => Response.json({error:message},{status});
   let text: string;
   try {
@@ -59,37 +56,52 @@ async function handleAnalysis(req: Request) {
     }
     text = sourceSchema.parse({ id:"request",kind:"request",text:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks))).text }).text;
   } catch { return error("Use 1–10,000 characters.",400); }
-  if (!process.env.GROQ_API_KEY || Date.now()<providerRetryAt) {
-    try {
-      const local=structuredRequest(text);
-      if(local) return resultWithEstimate(text,local);
-    } catch {
-      return error("Could not verify the draft. Check the original request.",502);
-    }
-    return Date.now()<providerRetryAt ? providerLimit() : error("Analysis is not configured.",503);
+  try {
+    const local=localAnalysis(text);
+    if(local) return resultWithEstimate(text,local);
+  } catch {
+    return error("Could not verify the draft. Check the original request.",502);
   }
-  if (Date.now() >= reset) { reset = Date.now()+60000; calls = 0; }
-  const existing=pending.get(text);
+  const key=digest(JSON.stringify([visitor,process.env.GROQ_MODEL,text]));
+  const cached=cache.get(key);
+  if(cached && cached.expires>Date.now()) {
+    return new Response(cached.body,{headers:{"Content-Type":"application/json"}});
+  }
+  if(!process.env.GROQ_API_KEY) return error("Analysis is not configured.",503);
+  const existing=pending.get(key);
   if(existing) return (await existing).clone();
-  if (++calls > 12) {
-    const seconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
-    return Response.json({error:`Analysis limit reached. Retry in ${seconds} seconds.`},
-      {status:429, headers:{"Retry-After":String(seconds)}});
-  }
-  const work=infer(text).finally(()=>pending.delete(text));
-  pending.set(text,work);
+  const work=reserveAndInfer(visitor,text,key).finally(()=>pending.delete(key));
+  pending.set(key,work);
   return (await work).clone();
 }
 
-function resultWithEstimate(text:string,draft:Awaited<ReturnType<typeof analyse>>) {
+async function reserveAndInfer(visitor:string,text:string,key:string) {
+  try {
+    const limit=await analysisLimit(visitor);
+    if(limit.seconds) return limited(limit);
+  } catch {
+    return Response.json({error:"Analysis quota service unavailable. Retry or draft manually."},{status:503});
+  }
+  const result=await infer(text,visitor);
+  if(result.ok && cache.size<64 && !/\b(?:password|api[_ -]?key|secret|bearer|token)\b/i.test(text)) {
+    const entry={body:await result.clone().text(),expires:Date.now()+30000};
+    cache.set(key,entry);
+    setTimeout(()=>{
+      if(cache.get(key)===entry) cache.delete(key);
+    },30000).unref();
+  }
+  return result;
+}
+
+function resultWithEstimate(text:string,draft:Awaited<ReturnType<typeof analyseWithProvider>>) {
   const project=liveProject(text,draft);
   return Response.json({...draft,estimation:estimation(project.pieces,{})},{headers:{"Cache-Control":"no-store"}});
 }
 
-async function infer(text:string) {
+async function infer(text:string,visitor:string) {
   const error = (message:string,status:number)=>Response.json({error:message},{status});
   try {
-    return resultWithEstimate(text,await analyse(text));
+    return resultWithEstimate(text,await analyseWithProvider(text));
   }
   catch (e) {
     if (e instanceof Error && e.name === "TimeoutError") return error("Analysis timed out.", 504);
@@ -97,8 +109,8 @@ async function infer(text:string) {
       if(process.env.NODE_ENV==="production") console.warn("Provider failure",{status:e.status,retryAfter:e.retryAfter});
       if (e.status === 429) {
         const delay=Number.isFinite(e.retryAfter) && e.retryAfter>0 ? Math.min(e.retryAfter,86400) : 30;
-        providerRetryAt=Math.max(providerRetryAt,Date.now()+delay*1000);
-        return providerLimit();
+        try { return limited(await analysisLimit(visitor,Math.ceil(delay))); }
+        catch { return limited({reason:"provider",seconds:Math.ceil(delay)}); }
       }
       if ([400, 401, 403, 404].includes(e.status)) return error("Check the analysis provider configuration.", 503);
       return error("Analysis is temporarily unavailable.", 503);

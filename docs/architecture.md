@@ -9,11 +9,18 @@ flowchart TD
     T -->|Explicit restore| W
     W -->|Offline example or manual draft| R[Review and edit]
     W -->|Live request| A[POST /api/analyse]
-    A --> L[Validate input and apply per-instance limits]
+    A --> L[Validate input and check local rules before live quota]
     L -->|Recognised simple list| V[Validate evidence and scope]
-    L -->|Other requests| G[Groq extraction and review]
+    L -->|Other requests| C{Same session and request on this worker?}
+    C -->|Cached or in progress| R
+    C -->|New request| Q[Reserve session and global capacity]
+    Q -->|Cloud| P[(Supabase shared limits)]
+    P -->|Allowed| G[Groq extraction and review]
+    Q -->|Standalone allowed| G
+    P -->|Limited| F
     G --> V
-    G -->|Unavailable| F[Retry or draft manually]
+    G -->|Initial extraction unavailable| F[Retry or draft manually]
+    G -->|Review timeout| H[Mark confirmations unclear] --> V
     F --> W
     V --> R
     R --> D[Decisions and revision impact]
