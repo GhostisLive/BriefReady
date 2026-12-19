@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionMark } from "./ActionMark";
+import { DeskArt } from "./DeskArt";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirmation } from "./Confirmation";
 import Account, { AccountError, accountAction } from "./Account";
@@ -679,41 +680,19 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         <button className="primary" onClick={()=>{exportDialog.current?.close();pendingExport.current?.();pendingExport.current=null}}>Use latest review</button>
       </dialog>
       <div className="briefheading">
+        <DeskArt brief/>
         <h1>Project brief</h1>
         {pieces.length ? <div className="briefProgress">
           <progress aria-label="Decisions covered" value={pieces.length-open.length} max={pieces.length}/>
           <span>{pieces.length-open.length} of {pieces.length} decisions covered</span>
           <b>{pieces.length ? readiness(open) : "No active decisions"}</b>
           <strong>{blockerProgress(open)}</strong>
-          {open.length > 0 && <details className="openDecisions">
-            <summary>Review {open.length} open decision{open.length === 1 ? "" : "s"}</summary>
-            {open.map(item=><button className="outline" key={item.key} onClick={()=>navigate("Review",item.key)}>
-              <b>{item.name}</b><span>{item.question}</span>
-            </button>)}
-          </details>}
         </div> : hasReview ? <p>All decisions dismissed. Restore or add work in Review.</p> : <p>Manual draft · Check the original request, add confirmed scope and list your open questions.</p>}
       </div>
-      {!!open.length && <details className="clientEmail">
-        <summary>{open.length} unresolved before export · Preview clarification email</summary>
-        <pre>{email}</pre>
-        <button className="outline" onClick={()=>copy("email")}>{copied==="email" ? "Email copied" : "Copy email"}</button>
-      </details>}
-      {!!pieces.length && <details className="assumptionNotes">
-        <summary>Assumptions to confirm</summary>
-        <label>Unverified notes for the brief
-          <textarea className="answer" value={project.assumptions ?? ""} maxLength={2000}
-            onChange={e=>{
-              setProject({...project,assumptions:e.target.value});
-              if(manual!==null) setStale(true);
-              setCopied("");
-              setFallback("");
-              notify("");
-            }}/>
-        </label>
-        <small>These notes stay separate from confirmed work. {manual!==null && "Rebuild the edited draft to include changes."}</small>
-      </details>}
+      <div className="briefDesk" data-review={!!pieces.length}>
+      <div className="briefEditor">
       <div className="paper document"><div className="flex">
-        <label className="mono" htmlFor={preview ? undefined : "brief"}>{project.title.toUpperCase()}</label>
+        <label className="mono" htmlFor={preview ? undefined : "brief"}><ActionMark kind="brief"/>{project.title.toUpperCase()}</label>
         <div className="briefModes" role="group" aria-label="Brief view">
           <button aria-pressed={!preview} onClick={() => setPreview(false)}>Edit brief</button>
           <button aria-pressed={preview} onClick={() => setPreview(true)}>Preview</button>
@@ -731,10 +710,41 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         if (briefHeadings.includes(line)) return <h2 key={i}>{line}</h2>;
         return <div key={i}>{line.split(/(To be confirmed)/g).map((part,j) => part === "To be confirmed" ? <mark key={j} className="active">{part}</mark> : part)}</div>;
       })}</article>
-      {!preview && <textarea id="brief" ref={editor} value={manual ?? draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}</div>
+      {!preview && <textarea id="brief" ref={editor} value={manual ?? draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}
       <div className="actions flex briefactions"><span role="status">{notice}</span>
+      {!notice && <small>{(preview ? draft : manual ?? draft).match(/\S+/g)?.length ?? 0} words</small>}
       <div>{hasReview && <button className="outline" onClick={regenerate}>Rebuild from review</button>}<button className="primary" onClick={() => requestExport(()=>copy("brief"))}>{copied === "brief" ? "Brief copied" : <><ActionMark kind="copy"/>Copy brief</>}</button></div></div>
-      {pieces.length > 0 && <section className="paper reviewtools checklist">
+      </div></div>
+      {!!pieces.length && <div className="briefRail">
+        <section className="paper briefChecks">
+          <h2>Before sharing</h2>
+          {open.length > 0 && <details className="openDecisions">
+            <summary>Review {open.length} open decision{open.length === 1 ? "" : "s"}</summary>
+            {open.map(item=><button className="outline" key={item.key} onClick={()=>navigate("Review",item.key)}>
+              <b>{item.name}</b><span>{item.question}</span>
+            </button>)}
+          </details>}
+      {!!open.length && <details className="clientEmail">
+        <summary>Preview clarification email</summary>
+        <pre>{email}</pre>
+        <button className="outline" onClick={()=>copy("email")}>{copied==="email" ? "Email copied" : "Copy email"}</button>
+      </details>}
+      {!!pieces.length && <details className="assumptionNotes">
+        <summary>Assumptions to confirm</summary>
+        <label>Unverified notes for the brief
+          <textarea className="answer" value={project.assumptions ?? ""} maxLength={2000}
+            onChange={e=>{
+              setProject({...project,assumptions:e.target.value});
+              if(manual!==null) setStale(true);
+              setCopied("");
+              setFallback("");
+              notify("");
+            }}/>
+        </label>
+        <small>These notes stay separate from confirmed work. {manual!==null && "Rebuild the edited draft to include changes."}</small>
+      </details>}
+        </section>
+      <section className="paper reviewtools checklist">
         <div className="flex checklistHeading">
           <h2>Reviewed deliverables</h2>
           {!!eligible.length && <span>{selectedDeliverables.length} of {eligible.length} selected</span>}
@@ -757,7 +767,9 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           <button className="outline" disabled={!list} onClick={() => copy("checklist")}>{copied === "checklist" ? "Checklist copied" : "Copy checklist"}</button>
           <button className="primary" onClick={() => requestExport(()=>copy("all"))}>{copied === "all" ? "All sections copied" : "Copy everything"}</button>
         </div>
-      </section>}
+      </section>
+      </div>}
+      </div>
     </>}
     {fallback && <textarea className="answer" aria-label="Copy manually" readOnly value={fallback} onFocus={e => e.target.select()}/>}
     {(screen==="Brief" || (screen==="Review" && undo)) && <div className="projectTools" role="group" aria-label="Document actions">
@@ -802,7 +814,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         </select></label>
       </LibraryFilters>
       <p aria-live="polite">{saveNotice}</p>
-      {!visible.length && <div className="libraryEmpty">
+      {!visible.length && <div className="paper libraryEmpty">
         <b>{search ? "No matching projects" : filter==="Archived" ? "No archived projects" : "No saved projects yet"}</b>
         {search ? <button className="link" onClick={()=>setSearch("")}>Clear search</button> :
           filter==="Archived" ? <p>Projects you archive appear here. Restore them whenever you need them.</p> :
@@ -814,7 +826,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         const revisions=revisionsByProject.get(version.id)!;
         const index=revisions.indexOf(version);
         const previous=revisions[index+1];
-        return <article className="projectSheet" key={version.revision}>
+        return <article className="paper projectSheet" key={version.revision}>
         <div className="libraryRow">
           {inHistory ? <span className="versionNumber">V{revisions.length-index}</span> :
             <FolderArt id={version.id}/>}
@@ -966,7 +978,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         </button>
       </div>
       {project && <ScopeChanges before={comparison} after={project} draft={draft}/>}
-      {[comparison.draft, draft].map((value, side) => <article key={side}>
+      {[comparison.draft, draft].map((value, side) => <article className="paper" key={side}>
         <h2>{side ? "Current brief" : "Saved brief"}</h2>
         {value.split("\n").map((line, i) => <div key={i}>
           {(side ? comparison.draft : draft).split("\n").includes(line) ? line : <mark>{side ? "+ " : "− "}{line}</mark>}

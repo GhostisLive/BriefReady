@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionMark } from "./ActionMark";
+import { DeskArt } from "./DeskArt";
 import { diffWordsWithSpace } from "diff";
 import { Fragment, useState } from "react";
 import { decisionProgress, updatePieces, recordChange, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
@@ -299,6 +300,7 @@ export default function Assembly({ project, answers, selected: active, select, c
   return <>
     <div className="reviewheading">
       <div className="reviewIntro">
+        <DeskArt/>
         <h1>{project.title}</h1>
         <div className="estimate" data-ready={pieces.length>0 && !blockers.length} aria-live="polite">
           <b>{pieces.length ? readiness(pending) : "No active decisions"}</b>
@@ -312,7 +314,7 @@ export default function Assembly({ project, answers, selected: active, select, c
       </div>
     </div>
     {!hideTip && open>0 && !Object.keys(answers).length && <div className="reviewTip">
-      <span>Choose a card to check the client’s words. Start with blockers, the questions you need answered before you can give a price or timeline.</span>
+      <span>Choose a card to check the client’s words. Start with questions that affect the price or timeline.</span>
       <button className="link" onClick={dismissTip}>Got it</button>
     </div>}
     <div className="reviewControls">
@@ -391,7 +393,7 @@ export default function Assembly({ project, answers, selected: active, select, c
           </button></Fragment>;
         })}</div>
       </section>
-      {piece && <aside className="side" id="inspector" tabIndex={-1} aria-label={piece.name}>
+      {piece && <aside className="paper side" id="inspector" tabIndex={-1} aria-label={piece.name}>
         <h2>Original request</h2>
         <SourceQuote project={project} piece={piece}/>
         <details key={piece.key} className="whyFinding" open={!!piece.conflict}>
@@ -424,7 +426,7 @@ export default function Assembly({ project, answers, selected: active, select, c
           </>}
         </div>
       </aside>}
-      <section className="questionList" aria-label="Client questions">
+      <section className="paper questionList" aria-label="Client questions">
         {!!open && <details className="reviewtools questions"><summary>Edit client questions <span>{open} open</span></summary>
           {pending.map((p,i) => <Fragment key={p.key}>
             {(!i || priority(pending[i-1]) !== priority(p)) && <h3 className="decisionGroup">{priority(p)}</h3>}

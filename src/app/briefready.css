@@ -22,13 +22,16 @@
 .briefready .layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:23px;align-items:start}
 .briefready .board{padding:13px;background:#e7e5db;border-radius:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .briefready .piece{border:1px solid transparent;border-radius:5px;min-height:104px;padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:#253e34;color:#f6f3e9;overflow-wrap:anywhere;transition:background .18s}
-.briefready .piece.confirmed{background:#e4ebdc;color:#263729;border-color:#b8c9ae}
-.briefready .board:not(:has(.piece:nth-child(5))) { grid-template-columns:1fr }
+.briefready .piece.confirmed { background:#e4ebdc; color:#263729; border-color:#b8c9ae }
+.briefready .piece.resolved { background:#c5d3b2; color:#253e34 }
 .briefready .piece.empty { background:#fff3d9; border-color:#e0c48b; color:#654419 }
-.briefready .piece.missing { background:#faf9f3; border:1px dashed #aaa896; color:#54584d }
+.briefready .piece.missing { background:#f1eee5; border:1px dashed #aaa896; color:#474b41 }
+.briefready .board .piece.missing {
+  background-image:repeating-linear-gradient(135deg,transparent 0 7px,#71644816 7px 8px);
+}
+.briefready .board:not(:has(.piece:nth-child(5))) { grid-template-columns:1fr }
 .briefready .piece.selected{outline:1px solid #253e34;outline-offset:2px}
-.briefready .piece.empty.selected{background:#f6d66c;color:#2b281e;border:1px solid #2b281e;box-shadow:3px 3px 0 #2b281e;outline:none}
-.briefready .piece.resolved{background:#c5d3b2;color:#253e34}
+.briefready .piece.empty.selected { background:#f6d66c; color:#2b281e; border:1px solid #2b281e; box-shadow:3px 3px 0 #2b281e; outline:none }
 .briefready .piece strong{font-size:18px;letter-spacing:-.5px;line-height:1.25}
 .briefready .piece small{font-size:13px}
 .briefready .side {
@@ -57,7 +60,7 @@
 .briefready .dots .full{background:#47725b}
 .briefready .dots .answered{background:#9eaf8d}
 .briefready .paper{background:#fffefa;padding:clamp(18px,3vw,34px);border:1px solid #d7d4c9;border-radius:18px;box-shadow:0 12px 32px #253e340c,0 3px 0 #e4e1d6}
-.briefready .paper textarea{width:100%;min-height:180px;resize:vertical;background:transparent;border:0;line-height:1.9}
+.briefready :is(.intake .paper,.document) textarea{width:100%;min-height:180px;resize:vertical;background:transparent;border:0;line-height:1.9}
 .briefready .hidden{display:none}
 .briefready .intake{display:grid;grid-template-columns: .9fr 1.1fr;align-items:center;gap:5vw}
 
@@ -269,6 +272,7 @@ body {
   box-shadow: 0 16px 32px #42301714;
   isolation: isolate;
 }
+.paper::before,.paper::after { pointer-events:none }
 .paper::before {
   content: "";
   position: absolute;
@@ -287,16 +291,28 @@ body {
   border-radius: inherit;
   z-index: -1;
 }
-.intake form .flex::before {
+.intake form .flex::before,
+.briefDesk .document > .flex::before,
+.briefChecks > h2::before,
+.checklistHeading::before,
+.side > h2::before,
+.questionList > .actions::before,
+.projectSheet > .libraryRow::before,
+.comparison article > h2::before,
+.libraryEmpty > b::before,
+dialog.accountPanel::after {
   content: "";
   position: absolute;
-  top: -17px;
-  left: 37%;
-  width: 26%;
-  height: 32px;
-  transform: rotate(4deg);
+  pointer-events:none;
+  top:0;
+  left:50%;
+  width:clamp(68px,26%,136px);
+  height:var(--tape-height,26px);
+  transform:translate(-50%,-52%) rotate(4deg);
   background: repeating-linear-gradient(90deg,#d492110a 0 2px,transparent 2px 4px),#f9d76ac9;
 }
+.briefready .intake form .flex::before { width:26% }
+.briefready .paper { --tape-height:clamp(22px,2.5vw,32px) }
 .intake .mono { font-weight: 700; letter-spacing: 1px }
 .intake .link {
   color: #254c3c;
@@ -308,8 +324,11 @@ body {
 }
 .intake .link:hover { background: #dce7cf }
 .briefready .intake .paper textarea {
-  background: repeating-linear-gradient(transparent 0 33px,#e7e6db 33px 34px) 0 5px;
-  line-height: 34px;
+  display:block;
+  margin:18px 0 8px;
+  min-height:348px;
+  font-size:16px;
+  line-height:34px;
   border: none;
   padding: 4px;
   border-radius: 0;
@@ -377,17 +396,6 @@ body {
   .intake .mono { font-size: 10px }
   .intake .link { padding: 7px }
   .briefready .footer { justify-content: center }
-}
-.intake .paper textarea {
-  display: block;
-  margin: 18px 0 8px;
-  padding: 16px;
-  min-height: clamp(240px, 34vh, 390px);
-  background: #fafaf6;
-  border: 1px solid #d4d8cd;
-  border-radius: 10px;
-  font-size: 16px;
-  line-height: 1.65;
 }
 .count { text-align: right; font-size: 12px; color: #59665e }
 .briefready .piece { padding: 16px; border-radius: 9px }
@@ -876,7 +884,8 @@ dialog.authPanel::before {
   .dark .briefready .filters b { color:#dadcf3; background:#303348 }
   .dark .briefready .filters [aria-pressed=true] b { color:#f8f5ff; background:#403165 }
   .dark .briefready .board .piece:is(.confirmed,.resolved):not(.selected) { border-color:#326057 }
-  .dark .briefready .board .piece.missing:not(.selected) { background:#202234; color:#d4d7ee; border:1px dashed #727793 }
+  .dark .briefready .board .piece.missing:not(.selected) { background-color:#202234; color:#d4d7ee; border:1px dashed #727793 }
+  .dark .briefready .board .piece.missing { background-image:repeating-linear-gradient(135deg,transparent 0 7px,#ffffff0e 7px 8px) }
   .dark .briefready .piece small { color:inherit }
   .dark .briefready .reviewTip { background:#bda6ff0d; border-color:var(--iris) }
   .dark .briefready .side .quote { background:#131522; border-color:var(--iris); color:#e1e3f6 }
@@ -989,11 +998,11 @@ dialog.authPanel::before {
 .library .manageProject .libraryActions { border:0; padding:6px 0 12px }
 .historyStream { border-left:2px solid var(--line); padding-left:28px; margin-left:14px; display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
 .historyStream .projectSheet { position:relative }
-.historyStream .projectSheet::before {
+.historyStream .libraryRow::after {
   content:""; position:absolute; left:-37px; top:32px; width:10px; height:10px;
   background:var(--surface); border:2px solid var(--subtle); border-radius:50%;
 }
-.historyStream .projectSheet:first-child::before { background:#f6d66c }
+.historyStream .projectSheet:first-child .libraryRow::after { background:#f6d66c }
 .versionNumber { background:var(--tint); padding:8px 10px; font-weight:700; border-radius:9px }
 .savedPreview { margin-top:12px }
 .library .savedPreview p { white-space:pre-wrap; background:var(--tint); padding:16px; border-radius:10px; font-size:15px }
@@ -1007,7 +1016,7 @@ dialog.authPanel::before {
   .libraryTabs span { padding:2px 4px }
   .library article.projectSheet { padding:16px }
   .historyStream { margin-left:5px; padding-left:15px }
-  .historyStream .projectSheet::before { left:-24px }
+  .historyStream .libraryRow::after { left:-24px }
   .library .projectName h3 { font-size:18px }
 }
 .briefready .accountPanel .outline.deleteProject { color:#a33625; border-color:#d9aaa1; background:transparent }
@@ -1326,10 +1335,12 @@ dialog.authPanel::before {
 }
 @media screen and (max-width:1000px) {
   .briefready :is(input,textarea,select) { font-size:16px }
-  .briefready .body:has(:is(input,textarea):focus) :is(.reviewNext,.draftWarning,.side,.queue) { position:static }
+  .briefready .body:has(:is(input,textarea):focus) :is(.reviewNext,.draftWarning,.queue) { position:static }
+  .briefready .body:has(:is(input,textarea):focus) .side { position:relative; top:auto }
 }
 @media screen and (max-height:510px) {
-  .briefready :is(.draftWarning,.side,.side .queue) { position:static }
+  .briefready :is(.draftWarning,.side .queue) { position:static }
+  .briefready .body .layout .side { position:relative; top:auto }
 }
 
 .briefready .accountPanel.confirmation {
@@ -1498,6 +1509,180 @@ dialog.authPanel::before {
 .openDecisions span { font-weight:400 }
 #inspector .question h2 { scroll-margin-block:130px }
 #inspector .question { scroll-margin-top:92px }
+@media screen {
+  .briefready .body:has(.briefDesk,.reviewIntro) {
+    --sheet:#fffefa; --edge:#d9dacd; --wash:#f2f3ea; --ink:#264338; --quiet:#53675d;
+    align-content:start; padding-top:32px;
+  }
+  .dark .briefready .body:has(.briefDesk,.reviewIntro) {
+    --sheet:var(--panel); --edge:#41435a; --wash:#27293d; --ink:#f2efff; --quiet:#c6c9de;
+  }
+  .reviewIntro,.briefheading { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:18px; align-items:center }
+  .deskArt { grid-row:1 / span 3; align-self:center }
+  .briefready :is(.reviewIntro,.briefheading) h1 { margin:0; font-size:clamp(28px,3vw,38px); line-height:1.14; color:var(--ink) }
+  .reviewIntro .estimate,.briefheading .briefProgress { margin-top:10px; gap:8px 12px }
+  .reviewIntro p { font-size:14px; margin-top:4px }
+  .briefready .reviewNext { background:var(--sheet); border-color:var(--edge); box-shadow:0 3px 10px #141c3020; padding:6px }
+  .briefready .reviewTip { border:none; border-radius:10px; margin:18px 0 0; padding:3px 14px; justify-content:space-between }
+  .briefready .reviewControls { border:0; padding:0; margin:16px 0 8px }
+  .briefready .reviewControls details { background:var(--sheet); border-color:var(--edge) }
+  .briefready .reviewControls .blockerPanel { background:#e2ac2715 }
+  .briefready .filters { gap:5px; padding:6px 0 }
+  .briefready .filters button { border-radius:20px }
+  .briefready .filters b { border-radius:50%; min-width:20px }
+  .briefready .layout { margin-top:16px }
+  .briefready .board .piece { border-radius:9px; gap:7px }
+  .briefready .board .piece .mono { font-size:11px; letter-spacing:.06em }
+  .briefready .board .piece small { color:inherit; opacity:.85 }
+  .briefready .board .piece strong { font-size:17px; line-height:1.3 }
+  .briefready .side { border-color:var(--edge); box-shadow:0 5px 18px #1e232a09 }
+  .briefready .briefheading { margin-bottom:24px }
+  .briefDesk { display:grid; gap:20px; align-items:start; grid-template-columns:minmax(0,1fr) }
+  .briefEditor,.briefRail { min-width:0 }
+  .briefRail { display:grid; gap:16px }
+  .briefready .briefDesk :is(.paper,.briefChecks) {
+    margin:0; border:1px solid var(--edge); border-radius:16px; background:var(--sheet);
+    padding:22px; box-shadow:0 3px 0 #17221f0b; min-width:0; overflow-wrap:anywhere;
+  }
+  .briefready .briefDesk .document > .flex { justify-content:space-between; gap:10px }
+  .briefready .document label.mono { font-size:14px; color:var(--ink); font-weight:700; letter-spacing:.04em; flex:1 1 170px; min-width:0; white-space:normal }
+  .briefready .briefModes { background:var(--wash) }
+  .briefready .briefDesk .document textarea { min-height:clamp(360px,53svh,680px); padding:12px; line-height:1.75; font-size:16px; color:var(--ink) }
+  .briefready .briefactions { margin-top:14px; gap:8px; flex-wrap:wrap }
+  .briefactions :is([role=status],small) { font-size:13px; color:var(--quiet) }
+  .briefactions [role=status]:empty { display:none }
+  .briefProgress strong { color:#735000; background:#ffedbd; border-radius:6px; padding:4px 9px }
+  .dark .briefProgress strong { background:#49371f }
+  .briefready .briefRail h2 { font-size:19px; letter-spacing:-.55px; line-height:1.3; margin:0; color:var(--ink) }
+  .briefChecks h2 { padding-bottom:12px }
+  .briefready .briefChecks details { border:0; border-top:1px solid var(--edge); margin:0; padding:0; background:none }
+  .briefChecks details[open] { padding-bottom:12px }
+  .briefready .briefChecks summary { padding:12px 0; font-size:14px; line-height:1.55; font-weight:600; cursor:pointer }
+  .briefChecks pre { max-width:100%; overflow-wrap:anywhere }
+  .briefRail .checklistBody { grid-template-columns:minmax(0,1fr); gap:12px; margin:12px 0 }
+  .briefRail .listPreview { background:var(--wash); padding:14px }
+  .briefRail .listPreview h3 { font-size:15px }
+  .briefRail .checklist p { margin:8px 0; line-height:1.55 }
+  .briefRail .checklist .exportActions { border-color:var(--edge); gap:8px; flex-wrap:wrap }
+  .briefRail .exportActions button { flex:auto; font-size:14px; padding-inline:10px }
+}
+@media screen and (min-width:960px) {
+  .briefDesk[data-review=true] { grid-template-columns:minmax(0,1fr) minmax(330px,34%) }
+  .briefDesk[data-review=false] { max-width:940px; margin:auto }
+}
+@media screen and (max-width:760px) {
+  .briefready .body:has(.briefDesk,.reviewIntro) { padding-top:20px }
+  .reviewIntro,.briefheading { column-gap:10px }
+  .deskArt { width:48px; height:46px; grid-row:1 }
+  .reviewIntro :is(.estimate,p),.briefheading :is(.briefProgress,p) { grid-column:1/-1 }
+  .briefready .briefDesk :is(.paper,.briefChecks) { padding:15px }
+  .briefready .briefDesk .document textarea { padding:6px; min-height:40svh }
+  .briefready .reviewTip { margin-top:10px; font-size:13px; gap:6px }
+}
+@media print {
+  .briefChecks,.briefready .paper::before,.briefready .paper::after { display:none }
+  .briefready .checklist::before,.briefready .checklist::after,.checklistHeading::before { content:none }
+}
+
+/* One paper stack for the request, review, brief and project library. */
+@media screen {
+  .briefready .body .paper {
+    border:1px solid #d7d4c9; border-radius:6px; background:var(--stationery);
+    padding:clamp(22px,2.4vw,34px); box-shadow:0 16px 32px #42301714;
+  }
+  .dark .briefready .body .paper { border-color:var(--night-line); box-shadow:0 14px 36px #07081245 }
+  .briefready .body .paper::before {
+    transform:rotate(-2.5deg); height:100%; max-height:660px;
+  }
+  .briefready .body .paper::after { background:var(--stationery) }
+  .briefready .body .questionList { padding-block:24px 16px }
+  .briefready .body .paper:is(.projectSheet,.briefChecks,.checklist) { padding:26px 22px 20px }
+  .briefready .body .paper:is(.projectSheet,.briefChecks,.checklist,.side)::before {
+    inset-inline:-4px 6px; transform:rotate(-1.65deg);
+  }
+  .briefready .body .boardlabel { flex-wrap:wrap; gap:8px }
+  .briefready .body :is(.side > h2,.document label.mono,.briefChecks h2,.checklistHeading h2) {
+    font:700 13px/1.5 var(--app-font); text-transform:uppercase; letter-spacing:1px; color:var(--ink);
+  }
+  .briefready .document label.mono::before { content:"03 / " / "" }
+  .briefready .document label.mono .actionMark { display:none }
+  .briefready .body .briefactions { border-top:1px solid var(--edge); padding-top:16px }
+  .briefready .body .paper :is(.quote,.projectExcerpt,.savedPreview p,.clientEmail pre) {
+    background:linear-gradient(transparent calc(1lh - 1px),var(--ruling) 0) 0 0 / 100% 1lh local;
+    border:0; padding:0; line-height:2; border-radius:0; color:inherit;
+  }
+  .briefready .body .paper .projectExcerpt { min-height:4em }
+  .briefready .body .side .quote { margin:18px 0 10px }
+  .briefready .body .briefModes button[aria-pressed=true] {
+    background:var(--tab-bg); border:1px solid var(--tab-edge); color:var(--tab-text)
+  }
+  .briefready .body .briefModes { background:transparent; padding:0 }
+  .briefready .body .briefModes button[aria-pressed=false] { color:var(--quiet) }
+  .briefready .body .briefDesk #brief { padding:4px; max-width:none }
+  .briefready .body .briefRail { gap:42px }
+  .briefready .layout .side { scroll-margin-top:110px }
+  .briefready .layout { margin-top:36px }
+  .briefready .questionList { margin-top:12px; padding-top:16px }
+  .briefready .briefheading { margin-bottom:44px }
+  .projectGrid,.historyStream { row-gap:42px }
+  .library .libraryFilters { margin-bottom:42px }
+  .comparison article { margin-top:18px }
+  .briefready dialog.accountPanel { --tape-height:21px; padding-top:30px }
+  .library > p[aria-live]:not(:empty) { margin-bottom:30px }
+  dialog.accountPanel::after { top:15px; width:92px; --tape-height:18px }
+  dialog.authPanel::after { left:min(34vw,290px) }
+}
+@media screen and (max-width:760px) {
+  .briefready .body .paper,.briefready .body .paper:is(.projectSheet,.briefChecks,.checklist) {
+    --tape-height:22px; padding:22px 14px 16px;
+  }
+  .briefready .body .paper::before,.briefready .body .paper:is(.projectSheet,.briefChecks,.checklist,.side)::before {
+    transform:rotate(-1.3deg); inset:-7px 4px auto -4px;
+  }
+  .briefready .body .boardlabel progress { max-width:18vw }
+  .briefready .body .layout { margin-top:24px }
+  .briefready .body .briefDesk { gap:36px }
+  .briefready .layout .side { margin-top:16px }
+  .briefready .briefDesk :is(.paper,.briefChecks) { padding-top:22px }
+  .briefready .projectSheet { padding-top:23px }
+  dialog.authPanel::after { left:50% }
+  .briefready .layout .side { position:relative }
+}
+@media screen {
+  .briefready {
+    --ruling:#e6e4d8;
+    --stationery:#fffefa;
+    --tab-bg:#fff0bc;
+    --tab-text:#543708;
+    --tab-edge:#c48c2b;
+  }
+  .dark .briefready {
+    --ruling:#37394e;
+    --stationery:var(--panel);
+    --tab-bg:#40331e;
+    --tab-text:#ffe4a1;
+    --tab-edge:#a97b39;
+  }
+  .briefready .body :is(.paper,.side,.questionList,.briefChecks) textarea {
+    background-image:linear-gradient(to bottom, transparent calc(1lh - 1px),var(--ruling) 0);
+    background-size:100% 1lh;
+    background-origin:content-box;
+    background-clip:content-box;
+    background-attachment:local;
+  }
+  .briefready .body textarea.answer { line-height:1.9 }
+  .briefready .body .briefDesk #brief { line-height:2 }
+  .briefready .body :is(.intake,.libraryFilters,.priorityRow) select {
+    background-color:var(--tab-bg); color:var(--tab-text); border:1px solid var(--tab-edge);
+    font-weight:600; border-radius:8px;
+  }
+  .briefready .body :is(.intake,.libraryFilters,.priorityRow) select:enabled:hover {
+    border-color:currentColor;
+  }
+  .briefready .body .primary:not(.destructive):enabled { box-shadow:0 3px #13291f }
+  .dark .briefready .body .primary:not(.destructive):enabled { box-shadow:0 3px #705fa4 }
+  .briefready .body .primary:not(.destructive):enabled:active { box-shadow:none; transform:translateY(2px) }
+}
 @media print {
   .openDecisions,.reviewTip { display:none }
   .draftPreview :is(.briefItem,.briefDecision) { break-after:avoid }
