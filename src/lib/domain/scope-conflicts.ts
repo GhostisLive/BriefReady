@@ -13,6 +13,11 @@ export function featureMeaning(input:string) {
     ["order tracking",/^(?:order tracking|(?:allow|let) customers (?:to )?track their orders)$/],
     ["search bar",/^search (?:bar|box|field)$/],
     ["newsletter signup",/^newsletter (?:sign[ -]?up|subscription)(?: form)?$/],
+    ["appointment booking",/^(?:appointment (?:booking|scheduling)|(?:book|schedule) appointments)$/],
+    ["invoice download",/^(?:invoice downloads?|download invoices)$/],
+    ["product search",/^(?:product search|search (?:for )?products)$/],
+    ["shopping cart",/^(?:shopping (?:cart|basket)|basket for shopping)$/],
+    ["account registration",/^(?:account (?:registration|creation)|create an account|user sign[ -]?up)$/],
   ] as const;
   return aliases.find(([,pattern])=>pattern.test(phrase))?.[0] ??
     (/^(?:blog|map|pricing page|newsletter)$/.test(phrase)?phrase:undefined);
@@ -25,6 +30,16 @@ type Directive = {
 
 export function scopeConflicts(text: string) {
   const directives: Directive[] = [];
+  // Keep the opposing release instructions, even when the second is a correction.
+  for(const match of text.matchAll(/[^,.;!?\n]+/g)) {
+    const value=match[0].trim();
+    const phase=/^(?:(?:actually|but|maybe|instead|also)\s+)?(?:(?:we|management|students|customers|users) (?:want[s]?|need[s]?|can|should|could|might) )?(?:accept |add |include |support )?(?:online payments?|payments?|pay online) (?:are |is |must be |required )?(later|after launch|in phase (?:two|2)|from day (?:one|1)|at launch|in the first release)$/i.exec(value);
+    if(!phase) continue;
+    const start=match.index+match[0].indexOf(value);
+    directives.push({start,end:start+value.length,category:"scope",target:"payment rollout",
+      value:/^(later|after|in phase)/i.test(phase[1])?"later":"launch",
+      question:"Should customers be able to pay online at launch or in a later release?"});
+  }
   for (const match of text.matchAll(/[^.!?;\n]+[.!?;]?/g)) {
     const clause = match[0].trim().replace(/[.!?;]$/, "").trim().toLowerCase();
     const span = {start:match.index + match[0].length - match[0].trimStart().length, end:match.index + match[0].trimEnd().length};

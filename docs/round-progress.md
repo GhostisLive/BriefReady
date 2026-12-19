@@ -1,6 +1,6 @@
 # BriefReady round progress
 
-## Current evaluation
+## Historical evaluation
 
 The full frozen set completed on version 9b5c2c4f69fcab99 using local extraction for all 100 requests. All 250 explicit deliverables were recovered. Ten preference spans differed. The separate six-request evaluation matched 15 of 18 checks before fixes. See the [technical evaluation](technical-evaluation.md) for omission analysis, limitations and the partial post-fix run.
 
@@ -92,7 +92,7 @@ $env:TEST_GENERALISATION='1'
 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/generalisation.test.ts --reporter=verbose
 ```
 
-## Proposed Round 3 commitments
+## Original Round 3 commitments
 
 1. **Extraction reliability.** Freeze 100 new requests across industries before testing. Score each expected finding for evidence, status and category. Target at least 90% recall and zero unsupported confirmed deliverables. Report omissions and duplicates separately.
 2. **Estimation readiness.** Let reviewers change question priorities and see why each item blocks estimation. Test a 20-finding request with linked decisions. Accepting and reopening replies must update counts and question order consistently.

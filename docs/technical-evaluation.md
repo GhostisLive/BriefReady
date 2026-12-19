@@ -1,6 +1,8 @@
 # BriefReady technical evaluation
 
-18 December 2026 · Repository release assessment
+18 December 2026 · Historical release assessment
+
+The figures below describe this snapshot. They do not measure subsequent local changes. See the [roadmap](roadmap.md) for release criteria.
 
 The current production extraction pipeline passed both explicit-deliverable targets on the frozen synthetic set. All 100 requests matched the local grammar. The earlier 35 Groq results were excluded because their extraction fingerprint differs. A complete Groq-only score remains unavailable.
 

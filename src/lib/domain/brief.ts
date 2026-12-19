@@ -51,8 +51,15 @@ export function parseDraft(sourceInput: unknown, output: unknown) {
   }).parse(output);
 }
 
+export function deferredScope(value:string) {
+  const text=value.replace(/\bbuy now[ ,]+pay later\b/gi,"");
+  if(/\b(?:phase (?:two|2)|later|eventually|after launch|future phase|post-launch|down the road)\b/i.test(text)) return "Future phase";
+  if(/\b(?:maybe|might|optional|nice[- ]to[- ]have|if time allows|would be nice|not essential)\b/i.test(text)) return "Optional";
+}
+
 export function checklistWording(value: string) {
   const wording = value.trim();
+  if(deferredScope(wording)) return false;
   return !!wording && !/^(?:please )?(?:skip|leave out|don[\u2019\x27]t|must not|remove)\b|\b(?:out of scope|not (?:included|required|needed|allowed)|prohibited|forbidden|excluded)\b/i.test(wording) && !/^(?:without|no|never|exclude|avoid|omit|do not)\b|\bwithout (?:tracking|analytics)\b/i.test(wording) && !/^(?:(?:at|by|around|before|after)\s+)?(?:\d{1,2}(?::\d\d)?\s*(?:am|pm)|\d{1,2}:\d\d|\d[\d,.]*\s*(?:usd|inr|eur|days?|weeks?|months?)?|today|tomorrow|next (?:week|month)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)[.!]?$/i.test(wording)
     && !/(?:[$₹£€]\s*\d|\b(?:budget|deadline|prefer(?:ably|ences?)?|tbd|maybe|might|possibly|undecided|unsure|if possible)\b)/i.test(wording)
     && !/^(?:launch|deliver|ship|finish|due) (?:at|on|in|by|before)\b/i.test(wording)

@@ -7,6 +7,7 @@ import { useConfirmation } from "./Confirmation";
 import Account, { AccountError, accountAction } from "./Account";
 import { ActionIcon, FolderArt, LibraryFilters, LibraryTitle, SavedTime } from "./Library";
 import Assembly from "./Assembly";
+import { clarificationDocument, partialProject } from "./project";
 import { updatePieces, Piece, candidate, checklist, openQuestions, Project, compose, example, examples, liveProject, questions, projectProgress, readiness, blockerProgress, priorities } from "./project";
 
 const guestKey="briefready.guest.v1";
@@ -44,16 +45,18 @@ function titledVersion(version:Snapshot, title:string) {
 
 const briefHeadings = ["Exclusions","Client responsibilities","Dependencies","Assumptions to confirm","Project overview","Original request","Confirmed scope","Confirmed constraints","Client answers","Open decisions and client questions","Client questions"];
 
-async function downloadDocx(text:string) {
+async function downloadDocx(text:string,filename="BriefReady.docx") {
   const {Document,Paragraph,HeadingLevel,Packer,Footer,PageNumber,TextRun,AlignmentType} = await import("docx");
   const lines = text.split("\n");
   const children = lines.flatMap((line,index)=>{
     if (!line.trim()) return [];
-    const section = briefHeadings.includes(line);
+    const section = briefHeadings.includes(line) || line==="Estimation readiness" || line==="Outside the current estimate";
     const heading = index===0 ? HeadingLevel.TITLE : section ? HeadingLevel.HEADING_1 :
       priorities.some(label=>label===line) ? HeadingLevel.HEADING_2 : undefined;
     return new Paragraph({children:[new TextRun({text:line, font:heading ? "Calibri" : "Georgia", color:heading ? "254C3C" : "23372E", size:index===0 ? 36 : heading ? 26 : 22, bold:!!heading})], heading, keepNext:!!heading || (/^(?:• |\d+\. )/.test(line) && !!lines[index+1]?.trim()), keepLines:line.length<350, widowControl:true,
-      spacing:{before:section ? 240 : index && !lines[index-1].trim() ? 140 : 0, after:80, line:300}});
+      ...(section ? {shading:{fill:"EDF3ED"}} : {}),
+      indent:{left:section?100:line.startsWith("  ")?320:0},
+      spacing:{before:section ? 260 : index && !lines[index-1].trim() ? 140 : 0, after:line.startsWith("Your answer")?300:100, line:300}});
   });
   const footer = new Footer({children:[new Paragraph({
     alignment:AlignmentType.RIGHT,
@@ -62,7 +65,7 @@ async function downloadDocx(text:string) {
   const blob = await Packer.toBlob(new Document({sections:[{properties:{page:{margin:{top:1080,bottom:1080,left:1200,right:1200}}},children,footers:{default:footer}}]}));
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "BriefReady.docx";
+  link.download = filename;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
@@ -172,7 +175,11 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
   const [sort,setSort] = useState("Last updated");
   const [historyId,setHistoryId] = useState("");
   const [filter,setFilter] = useState("Active");
-  const [undo,setUndo] = useState<Project|null>(null);
+  const [edits,setEdits] = useState<Project[]>([]);
+  const undo=edits.at(-1);
+  function setUndo(previous:Project|null) {
+    setEdits(stack=>previous ? [...stack.slice(-19),previous] : []);
+  }
 
   const [saved,setSaved] = useState("");
   const [screen, setScreen] = useState<Screen>(initialDemo ? "Review" : "Request");
@@ -252,6 +259,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
         throw Error();
       if((input || project) && !await ask({title:"Restore guest draft?", message:"The saved draft will replace your current work in this tab. Unsaved changes will be lost.", action:"Restore draft", destructive:true})) return;
       setInput(data.input); setProject(data.project); setManual(data.manual);
+      setEdits([]);
       setStale(!!data.stale); setSelected(data.selected); setScreen(data.screen);
       setCanRestore(false); setRemember(true); setFailed(false); notify("");
     } catch { forgetGuest(); notify("This guest draft could not be read."); }
@@ -392,7 +400,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
       return notify("Paste a request first.");
     }
     if (sample && input !== sample.source) return notify("Use the sample for this preview. Choose live analysis for your own request.");
-    if (project?.source === input && project.demo === demo && hasReview) return navigate("Review");
+    if (project?.source === input && project.demo === demo && hasReview && !project.pieces.some(p=>p.key.startsWith("local-"))) return navigate("Review");
     if (project && !await ask({title:"Replace current project?", message:unsaved ? "If analysis succeeds, you’ll lose unsaved answers and brief edits." : "The new analysis will replace this project in your workspace. Saved versions will remain available.", action:"Replace project", destructive:unsaved})) return;
     submitting.current = true;
     setFailed(false);
@@ -457,7 +465,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
   }
   function update(key: string, patch: Partial<Piece>) {
     if (!project) return;
-    setUndo(project);
+    if(Object.keys(patch).some(field=>!["answerDraft","findingDraft"].includes(field))) setUndo(project);
     setProject(current => current && ({...current, pieces: updatePieces(current.pieces,key,patch)}));
     setCopied("");
     if (manual !== null && ("priority" in patch || "question" in patch || "reply" in patch || "edit" in patch)) setStale(true);
@@ -621,16 +629,31 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
             finally { submitting.current=false; setSaving(false); }
           }}>{saved===input && saved ? "Saved" : "Save request"}</button>
         </div>}
-        {analysis && <div className="analysisClock" aria-hidden="true"><b>Live analysis</b><span>{elapsed}s elapsed · 35s limit</span></div>}
+        {analysis && <div className="analysisClock" aria-hidden="true"><b>Live analysis</b><span>{elapsed}s elapsed · {Math.max(0,35-elapsed)}s until timeout</span></div>}
         {busy && <progress className="fullwidth analysisProgress" aria-label={saving ? "Saving request" : "Analysing request"}/>}
-        <p role="status" className="feedback" data-positive={busy || notice === "Request saved."}>
+        <p className={!busy && !notice && !failed ? "reviewAnnouncement" : failed && !demo && !busy ? "feedback recovery" : "feedback"} data-positive={busy || notice === "Request saved."}>
+          <span role="status">
           {saving ? "Saving your request…" : analysis ? elapsed>=25 ? "Still waiting. If analysis times out, you can retry or create a manual draft." : elapsed>=10 ? "Waiting for Groq. Stopping keeps your request here." : "Checking the request for evidence and open questions…" : notice}
+          </span>
+          {failed && !demo && !busy && <> Your request is still here. {!/retry|draft|stopped/i.test(notice) && recovery}</>}
         </p>
-        {failed && !demo && !busy && <p className="recovery">Your request is still here. {recovery || "Try again or start a draft using the original text."}</p>}
         <button className="primary fullwidth submit" disabled={busy || (!demo && (offline || expired || retryIn > 0))}>
           {analysis ? "Analysing request…" : !demo && retryIn ? `Retry in ${retryIn}s` : failed && !demo ? "Retry analysis" : <><ActionMark kind="puzzle"/>Find the missing pieces</>}
         </button>
         {analysis && <button type="button" className="outline" onClick={() => analysis.abort()}>Stop analysis</button>}
+        {(failed || offline) && !expired && !demo && !busy && input.trim() && input.length<=10000 && partialProject(input) &&
+          <button type="button" className="outline" onClick={async()=>{
+            const partial=partialProject(input);
+            if(!partial || !await ask({title:"Review a partial draft?",message:"This uses up to 30 local excerpts. Some details may be missing. Nothing is confirmed. "+(project?"It replaces the current workspace, including unsaved edits.":""),action:"Review excerpts",destructive:!!project && unsaved})) return;
+            setProjectId(crypto.randomUUID());
+            setProject(partial);
+            setSelected(partial.pieces[0].key);
+            setManual(null);
+            setStale(false);
+            setUndo(null);
+            setFailed(false);
+            navigate("Review");
+          }}>Start local review</button>}
         {(failed || offline || expired) && !demo && <button type="button" className="outline" disabled={busy || !input.trim()} onClick={async () => {
           if (project && !await ask({title:"Start a manual draft?", message:"This replaces the current project in this tab. Unsaved answers and edits will be lost.", action:"Start manual draft", destructive:unsaved})) return;
           setProjectId(crypto.randomUUID());
@@ -707,7 +730,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           <mark className="active">To be confirmed</mark>
         </div>;
         if (/^\s+(?:“|Client wording —)/.test(line)) return <div key={i} className="evidenceLine">{line}</div>;
-        if (briefHeadings.includes(line)) return <h2 key={i}>{line}</h2>;
+        if (briefHeadings.includes(line) || line==="Estimation readiness" || line==="Outside the current estimate") return <h2 key={i}>{line}</h2>;
         return <div key={i}>{line.split(/(To be confirmed)/g).map((part,j) => part === "To be confirmed" ? <mark key={j} className="active">{part}</mark> : part)}</div>;
       })}</article>
       {!preview && <textarea id="brief" ref={editor} value={manual ?? draft} onChange={e => {setManual(e.target.value); setCopied(""); setFallback(""); notify("");}}/>}
@@ -724,10 +747,28 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
               <b>{item.name}</b><span>{item.question}</span>
             </button>)}
           </details>}
+      {pieces.some(p=>p.versions?.length) || !!project.dismissed?.length ? <details className="clientEmail">
+        <summary>Scope changes · internal review</summary>
+        {[...pieces,...(project.dismissed ?? [])].map(p=>{
+          const last=p.versions?.at(-1);
+          if(!last) return null;
+          const before=p.versions?.findLast(v=>v.previous && v.previous!==v.wording)?.previous;
+          return <div key={p.key}><b>{p.name} · {last.change}</b>
+            {before && <p>Before · <del>{before}</del></p>}
+            <p>Now · {last.change==="Removed" ? "Removed from scope" : p.conflict ? "Awaiting clarification" : last.wording}</p>
+          </div>;
+        })}
+      </details> : null}
       {!!open.length && <details className="clientEmail">
         <summary>Preview clarification email</summary>
         <pre>{email}</pre>
         <button className="outline" onClick={()=>copy("email")}>{copied==="email" ? "Email copied" : "Copy email"}</button>
+        <button className="outline" disabled={exporting} onClick={async()=>{
+          setExporting(true);
+          try { await downloadDocx(clarificationDocument(project.title,open),"Client-questions.docx"); }
+          catch { notify("Could not create the document. Copy the email instead."); }
+          finally { setExporting(false); }
+        }}>Download client questions (.docx)</button>
       </details>}
       {!!pieces.length && <details className="assumptionNotes">
         <summary>Assumptions to confirm</summary>
@@ -775,7 +816,8 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
     {(screen==="Brief" || (screen==="Review" && undo)) && <div className="projectTools" role="group" aria-label="Document actions">
       {undo && <button className="outline" onClick={()=>{
         setProject(undo);
-        setUndo(null);
+        setEdits(stack=>stack.slice(0,-1));
+        setSelected(undo.pieces.some(p=>p.key===selected) ? selected : undo.pieces[0]?.key ?? "");
         setStale(manual!==null);
         setFallback("");
         setCopied("");
@@ -855,6 +897,14 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           setFailed(false);
           navigate("Brief");
         }}><ActionIcon action="resume"/>Resume</button>
+        {inHistory && <button className="outline" disabled={syncing || offline || expired || !!failedVersion}
+          onClick={async()=>{
+            const base=version.project.title.slice(0,48);
+            let title=base+" (copy)";
+            for(let i=2;latest.some(v=>v.project.title===title);i++) title=base+" (copy "+i+")";
+            const duplicate=titledVersion({...version,id:crypto.randomUUID(),archived:false},title);
+            if(await save(duplicate)) { setSearch(""); setHistoryId(""); setFilter("Active"); setSort("Last updated"); }
+          }}><ActionIcon action="duplicate"/>Duplicate this version</button>}
         {project && <button className="outline compareAction" onClick={() => {
           navigate("Brief");
           setComparison(version);
@@ -945,7 +995,7 @@ function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion
           if (current) {
             setOpened(null);
             setProject(renamed.project);
-            setUndo(previous=>previous && {...previous,title});
+            setEdits(stack=>stack.map(previous=>({...previous,title})));
           }
           setSearch("");
           renameDialog.current?.close();

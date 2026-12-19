@@ -1,6 +1,28 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const source = "Build a website for our clinic with a contact form.";
+test("local review after an outage preserves the request on mobile",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route("**/api/analyse",route=>route.fulfill({status:503,json:{error:"Analysis unavailable"}}));
+  await page.goto("/");
+  await page.locator("#request").fill(source+" Maybe reminders later. Could we book online? We need it before the fair.");
+  await page.locator(".submit").click();
+  await page.getByRole("button",{name:"Start local review"}).press("Enter");
+  await page.getByRole("button",{name:"Review excerpts"}).click();
+  await expect(page.locator("#inspector")).toContainText(source);
+  const compact=page.getByRole("button",{name:"Compact view"});
+  await compact.press("Enter");
+  await expect(compact).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".board button small")).toHaveCount(1);
+  await page.getByLabel("Jump to decision").selectOption({index:1});
+  await expect(page.locator("#inspector mark.active").first()).toHaveText("Maybe reminders later.");
+  await page.getByRole("button",{name:"Brief",exact:true}).click();
+  await page.getByText("Preview clarification email").click();
+  const download=page.waitForEvent("download");
+  await page.getByText("Download client questions (.docx)").click();
+  expect((await download).suggestedFilename()).toBe("Client-questions.docx");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
 async function dark(page:Page, url="/") {
   await page.setViewportSize({width:390,height:844});
   await page.goto(url);

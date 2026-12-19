@@ -26,5 +26,6 @@ docs/*
 !docs/cloud-release.md
 !docs/architecture.md
 !docs/technical-evaluation.md
+!docs/roadmap.md
 .briefready/
 backend.md

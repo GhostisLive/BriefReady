@@ -111,6 +111,22 @@ for (const width of [320, 375, 430, 768, 1024, 1440]) {
   });
 }
 
+test("two review changes can be undone independently",async({page})=>{
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Freight tracking");
+  await page.getByText("Find the missing pieces").click();
+  const dismiss=page.getByText("Dismiss this finding");
+  await dismiss.click();
+  await dismiss.click();
+  await expect(page.getByText("Dismissed (2)")).toBeVisible();
+  const undo=page.getByText("Undo review edit");
+  await undo.click();
+  await expect(page.getByText("Dismissed (1)")).toBeVisible();
+  await undo.click();
+  await expect(page.getByText("Dismissed (1)")).toHaveCount(0);
+  await expect(undo).toHaveCount(0);
+});
+
 test("reviewer additions stay open until confirmed and can be dismissed and restored", async ({page}) => {
   await page.setViewportSize({width:375,height:812});
   await page.goto("/");
@@ -172,10 +188,17 @@ if (process.env.CAPTURE_DEMO==="1") test("capture README clinic journey",async({
     await page.evaluate(()=>document.fonts.ready.then(()=>window.scrollTo(0,0)));
     await page.screenshot({path:"screenshots/"+name+".png",animations:"disabled",fullPage:true});
   };
+  await expect(page.locator(".intake .feedback")).toHaveCount(0);
   await capture("request");
   await page.getByText("Find the missing pieces").click();
   await expect(page.locator("#inspector")).toHaveAccessibleName("Appointment booking");
   await capture("review");
+  await page.getByRole("radio",{name:/Reserve a slot/}).check();
+  await page.getByLabel("Client answer").fill("Collect preferred times. Reception will call to confirm.");
+  await page.getByText("Review client answer").click();
+  await page.getByRole("checkbox",{name:/I checked/}).check();
+  await page.getByText("Accept reviewed reply").click();
+  await expect(page.getByText("Reviewed client reply")).toBeVisible();
   await page.getByText("Open project brief").click();
   await page.getByRole("button",{name:"Preview",exact:true}).click();
   await capture("brief");

@@ -1,98 +1,167 @@
-# 📝 BriefReady
+<p align="center">
+  <img src="public/pieces.png" width="290" alt="" />
+</p>
 
-A clearer client brief, before work begins.
+<a id="briefready"></a>
+<h1 align="center">BriefReady</h1>
 
 <p align="center">
-  <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" /></a>
-  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white" alt="React 19" /></a>
-  <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="Strict TypeScript" />
-  <img src="https://img.shields.io/badge/Node-%3E%3D22.13-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js >=22.13" />
-  <img src="https://img.shields.io/badge/tests-vitest%20%7C%20playwright-7e22ce?style=flat-square" alt="vitest and Playwright" />
-  <a href="../../pulls"><img src="https://img.shields.io/badge/PRs-welcome-2ea44f?style=flat-square" alt="PRs welcome" /></a>
+  <strong>Know what to build, what to ask, and what could change the estimate.</strong>
 </p>
 
 <p align="center">
-  <img src="screenshots/request.png" width="720" alt="The request screen with the clinic website example loaded" />
+  <a href="https://briefready-olive-tau.vercel.app"><img src="https://img.shields.io/badge/Open_BriefReady-254C3C?style=for-the-badge&logo=vercel&logoColor=white" alt="Open BriefReady" /></a>
+  <a href="#clinic-walkthrough"><img src="https://img.shields.io/badge/Try_the_example-F6D66C?style=for-the-badge&labelColor=F6D66C" alt="Try the example" /></a>
+  <a href="#run-locally"><img src="https://img.shields.io/badge/Run_locally-B94527?style=for-the-badge" alt="Run locally" /></a>
 </p>
 
-BriefReady turns a vague client request into evidence-linked requirements, focused clarification questions and an editable brief. Scope Forks expose alternative meanings before they become accidental commitments.
+<p align="center">
+  <a href="#review-guide">Review guide</a> ·
+  <a href="#project-history">Project history</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#evaluation">Evaluation</a> ·
+  <a href="docs/roadmap.md">Roadmap</a>
+</p>
 
-## Round 3 accomplishments
+---
 
-A client asks for appointment booking. Does reception call back, or does the patient reserve a slot immediately? BriefReady keeps both possibilities open until the reviewer checks the client’s reply. If that reply changes, the reviewer can see which decisions need another look before sharing the brief.
+**BriefReady** helps freelancers and small agencies turn a client message into an editable project brief. It keeps the original wording beside each decision, puts questions that affect price and delivery first, and tracks what changes when the client revises an answer.
 
-| Round 2 commitment | What Round 3 delivered | Evidence |
+Imagine a client asks for *online booking*. A request form and a live reservation calendar both fit those words. They require different work. BriefReady helps you ask the question that separates them before you quote a price.
+
+| 01 · Request | 02 · Review | 03 · Brief |
+| :--- | :--- | :--- |
+| Paste a message or load an example. | Check the evidence, compare choices and record answers. | Share the scope, send questions or export a reviewed checklist. |
+
+![The Request screen with the offline clinic example loaded](screenshots/request.png)
+
+> [!TIP]
+> **First visit?** Open [BriefReady](https://briefready-olive-tau.vercel.app) and choose **Try the clinic example offline**. No account or API key is needed. The screenshots below show the local build, which may include features ahead of the hosted release.
+
+## Clinic walkthrough
+
+> Build a clinic website with a contact form. Let patients book appointments.
+
+### 1 · Find the missing decision
+
+Choose **Find the missing pieces**, then open **Appointment booking**. The highlighted sentence shows why the app raised the question. The request also leaves out the launch date.
+
+A **Scope Fork** compares two interpretations of the same requirement.
+
+| Choice | What patients experience | What the team needs to build |
 | --- | --- | --- |
-| Improve extraction reliability | Check quoted evidence against the request, separate deliverables from exclusions and flag missing details. | The [frozen benchmark](#round-3-extraction-results) met both targets of at least 90% explicit deliverable recall and zero unsupported confirmations. |
-| Explain estimation readiness | Show what blocks an estimate, why it matters and which question to ask next. Reviewers can reorder questions within a priority group. | A [20-finding browser test](tests/e2e/revisions.spec.ts) checks priority changes, linked decisions and updated blocker counts. |
-| Preserve client clarification history | Compare earlier and revised replies, preview affected decisions and reopen linked work. Affected checklist items need fresh review. | [Review tests](tests/e2e/review.spec.ts) cover conflicting replies, partial answers and checklist eligibility. |
+| Request a time | A receptionist calls back to confirm. | A way to collect preferences and route requests to staff. |
+| Reserve a slot | The patient gets an immediate confirmation. | A live availability check and a way to prevent double bookings. |
 
-**Try it without an API key.** Follow the [three-minute clinic walkthrough](tests/e2e/demo.md) after [starting the app locally](#run-locally). Open **Extraction results** in the footer to inspect the recorded benchmark by request, finding or outcome.
+Choose **Reserve a slot** to explore it. The choice stays tentative.
 
-### Other improvements
+![Review showing the clinic request, the appointment options and the missing launch date](screenshots/review.png)
 
-- **Review and handoff.** Filter decision cards by status, jump to a quote in a long request and return to the question. In Brief, expand **Review open decisions** and choose a question to reopen it in Review. Export the brief through **Print / Save PDF** or **Download for Word (.docx)**. A sample clinic export opened in Microsoft Word and retained its text and heading structure when imported into Google Docs.
-- **Safer editing.** The app warns before exporting a manually edited brief after the review changes. The editor keeps the manual text while preview and export use the latest review. Rebuilding asks for confirmation and offers **Restore previous edits** while the project remains open.
-- **Recovery and accessibility.** Failed analysis keeps the original request available for retry or manual drafting. Save failures offer recovery actions. The interface supports dark mode, keyboard navigation and responsive layouts. [Browser checks](tests/e2e/navigation.spec.ts) cover keyboard-only use and simulated phone and tablet sizes.
+### 2 · Check the client's reply
 
-## The rules of the brief
+Paste this answer into **Client answer** and select **Review client answer**.
 
-Like any good working document, BriefReady answers to what you need from it:
+> Collect preferred times. Reception will call to confirm.
 
-| you want | you do |
-|---|---|
-| every line traced back to the client's words | Paste the request and inspect the quoted evidence beside each finding |
-| alternative meanings to stay open, not become commitments | Compare Scope Forks side by side. A tentative selection stays out of the brief. |
-| a clarification the client actually gave | Paste their exact words, review them against the request, then accept |
-| a handoff checklist without speculative work | Copy confirmed deliverables only; optional and disputed items stay out |
-| confidence the analysis isn't inventing sources | Quoted evidence is checked against the original text. Missing details can have no matching quote. |
-| to walk through it without an API key | Select **Clinic website** under **Try an example** for a prepared demo |
+The reply conflicts with the instant reservation you explored. Check the wording, acknowledge the difference and select **Accept reviewed reply**. If the client changes their mind, **Add revised reply** lets you compare the wording and preview which decisions may reopen.
 
-## Gallery
+### 3 · See what changed
 
-Same request, three moments in the review:
+Select **Open project brief**, then **Preview**. The brief now says reception will call to confirm. The launch date still blocks the estimate.
 
-<p align="center">
-  <img src="screenshots/request.png" width="720" alt="1 · Read the request — the clinic website example" />
-</p>
+![The brief preview with the accepted callback workflow and the launch date still open](screenshots/brief.png)
 
-**1. Read the request.** The clinic wants a contact form and appointment booking. What happens after a patient picks a time?
+<details>
+<summary><strong>📱 Follow the same decision on a phone</strong></summary>
 
-<p align="center">
-  <img src="screenshots/review.png" width="720" alt="2 · Compare booking options — Scope Fork with both options unselected" />
-</p>
+These captures use a fixed clinic response. Select an image to inspect the full screen. In the final step, the reviewer cancels the proposed revision, so the original callback answer remains in the brief.
 
-**2. Compare booking options.** The Scope Fork highlights the client's words and asks whether staff confirm each request or patients reserve a slot immediately.
+| Compare options | Check the answer | Preview a revision | Read the brief |
+| :---: | :---: | :---: | :---: |
+| <a href="tests/e2e/demo/02-comparison-mobile.png"><img src="tests/e2e/demo/02-comparison-mobile.png" width="175" alt="Booking choices" /></a> | <a href="tests/e2e/demo/03-review-mobile.png"><img src="tests/e2e/demo/03-review-mobile.png" width="175" alt="Reply review" /></a> | <a href="tests/e2e/demo/04-revision-mobile.png"><img src="tests/e2e/demo/04-revision-mobile.png" width="175" alt="Changed wording" /></a> | <a href="tests/e2e/demo/05-brief-mobile.png"><img src="tests/e2e/demo/05-brief-mobile.png" width="175" alt="Brief preview" /></a> |
 
-<p align="center">
-  <img src="screenshots/brief.png" width="720" alt="3 · Preview the brief — one decision covered, two still open" />
-</p>
+[Full keyboard walkthrough](tests/e2e/demo.md)
 
-**3. Preview the brief.** The contact form is in scope. Booking and the launch date stay open for review.
+</details>
 
-To revisit a question, expand **Review 2 open decisions** in the brief and choose **Launch date**. Review opens with that decision focused. Choose **Got it** on the review tip to hide it for the rest of the session.
+## Review guide
 
-### Mobile walkthrough
+### Read the evidence
 
-These 375 px Chrome captures use a fixed clinic response. The reviewer considers a revision, then cancels it. The brief keeps the accepted reply that reception will call.
+| Status | What it means | What to do |
+| --- | --- | --- |
+| 🟢 **Confirmed** | The source explicitly supports the finding. It may describe a deliverable, a constraint or an exclusion. | Read the quote before selecting any work for the checklist. |
+| 🟠 **Unclear** | The wording allows several interpretations or includes a qualifier. | Ask a focused question. Keep optional and future work separate from the current estimate. |
+| ⚪ **Missing** | The request leaves out a detail needed for planning. | Ask for the detail directly. There is no source quote for an omission. |
+| 🔴 **Conflict** | Two instructions or replies may be incompatible. | Compare both statements and resolve the difference before relying on the decision. |
 
-| Stage | What to check |
+A quote tells you where an interpretation came from. It cannot guarantee the interpretation is right. Use **Why this classification** to inspect a finding, **Edit explanation** to add your interpretation, or **Add requirement** to record something the analysis missed. Added work stays open for client review.
+
+### Decide what to ask first
+
+Open **What blocks the estimate?** to see which questions affect the quote. Under **Edit client questions**, rewrite the wording and use **Ask first in group** or **Ask last in group** to adjust the order.
+
+| Priority | Example | Why it matters |
+| --- | --- | --- |
+| Estimation blocker | Does checkout require payment at launch? | The answer can change cost, integrations and delivery time. |
+| Development decision | Which address receives order alerts? | The team needs the answer before completing the workflow. |
+| Preference | Which example best captures “modern”? | A reference helps the team agree on a visual direction. |
+
+**Ready to estimate** means no tracked estimation blockers remain. Other questions can still be open. BriefReady does not calculate a price or approve a contract.
+
+### Handle a change of mind
+
+Suppose the clinic switches from callbacks to instant reservations after the first review.
+
+1. Open the accepted decision and choose **Add revised reply**. Paste the new wording.
+2. Compare the replies. Check suggested links to related work, such as confirmation messages. Add or remove links before submitting.
+3. Review the new reply. Affected decisions can reopen and lose their checklist approval. The blocker count and question order update with the review.
+4. Check **Requirement history** for earlier wording. In Brief, open **Scope changes** to compare revisions before sharing.
+
+Use **Compact view** for long lists and **Jump to decision** on mobile. **Undo review edit** steps back through up to 20 review changes in the current workspace.
+
+## Client handoff
+
+| Deliverable | How to prepare it |
 | --- | --- |
-| [Scope Fork](tests/e2e/demo/02-comparison-mobile.png) | Choosing “Reserve a slot” shows the impact of that interpretation. The choice stays tentative. |
-| [Review the reply](tests/e2e/demo/03-review-mobile.png) | Compare the client's words with the tentative choice before accepting the reply. |
-| [Revised wording](tests/e2e/demo/04-revision-mobile.png) | Check what changed before updating the brief. |
-| [Project brief](tests/e2e/demo/05-brief-mobile.png) | Check the accepted wording and remaining questions before export. |
+| **Project brief** | Edit the draft, check **Preview**, then copy it, print it, save a PDF or download a Word document. |
+| **Clarification email** | Open **Preview clarification email** and copy the outstanding questions to your email client. |
+| **Client questionnaire** | Download the Word questionnaire from the email preview. Each question has space for a reply. |
+| **Reviewed checklist** | Select eligible deliverables individually. Reopened work needs fresh review before it can return. |
+| **Combined handoff** | Use **Copy everything** for the brief, reviewed deliverables and open questions together. |
+
+> [!IMPORTANT]
+> If a decision changes after you edit the brief manually, compare the latest review with your edits before rebuilding. **Rebuild from review** replaces the edited text. **Restore previous edits** is available while that project remains open. Check the original request and any private details before sending a document.
+
+## Project history
+
+**Guests** can enable **Keep draft after refresh in this tab** and choose **Restore guest draft** after reloading. Closing the tab can lose the draft. Disable recovery on a shared device.
+
+**Signed-in reviewers** can return to work through **My Projects**. Live submissions save the original request before analysis. Active live projects autosave. Use **Save current version** for prepared examples.
+
+- **Resume** opens a saved version. Opening it alone does not create another history entry.
+- **Compare with current** lets you inspect a saved brief alongside your active work.
+- **Duplicate this version** starts a separate project from a historical snapshot. Use it to price an alternative without changing the original.
+- **Manage project** contains rename, duplicate, archive and delete actions. Archive work you may need again. Wait for **Version saved** before leaving.
 
 ## Run locally
 
-Use Node.js 22.13 or newer and npm. From the repository root, run
+You need **Node.js 22.13 or newer** and npm. Start from the repository root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [BriefReady](http://localhost:3000). For a key-free walkthrough, select **Clinic website** under **Try an example**, then **Find the missing pieces**. Keep the sample unchanged to use the prepared response.
+Open [localhost:3000](http://localhost:3000). Select **Clinic website** under **Try an example** and keep the example unchanged to use the prepared findings.
+
+| Goal | Configuration |
+| --- | --- |
+| Explore the workflow | No keys needed. Use a prepared example. |
+| Analyse your own messages | Configure Groq for requests that the local rules cannot handle. |
+| Keep local project history | Use the default SQLite mode on a machine with persistent storage. |
+| Run on Vercel | Configure Supabase Auth, Postgres, the shared quota function and Groq before building. |
 
 ### Live analysis
 
@@ -102,70 +171,127 @@ Open [BriefReady](http://localhost:3000). For a key-free walkthrough, select **C
 
 The app can process some structured requests locally. Other live requests send the pasted text to Groq. Remove sensitive details first. Check provider data settings before using real client material.
 
-## How it works
+<details>
+<summary><strong>Environment variables</strong> · Local, cloud and email settings</summary>
 
-| Stage | Implementation | Responsibility |
-|---|---|---|
-| Request | [Workspace.tsx](src/features/review/Workspace.tsx) | React manages the draft, offline examples and session navigation. |
-| API | [POST /api/analyse](src/app/api/analyse/route.ts) | The Next.js route validates input, checks local rules before reserving provider capacity and returns errors the UI can act on. |
-| Extraction | [Groq adapter](src/lib/ai/groq.ts) | Requests structured findings and retries recoverable generation failures within a shared timeout. |
-| Evidence | [Domain validation](src/lib/domain/brief.ts) | Zod checks the draft structure, question links and quotation offsets against the source. |
-| Review | [Assembly.tsx](src/features/review/Assembly.tsx) | Users compare interpretations, edit questions and verify client replies against the original request. |
-| Export | [Project logic](src/features/review/project.ts) | Builds the editable brief, prioritised questions and selected deliverables checklist. |
+Start with [.env.example](.env.example). Only variables prefixed with `NEXT_PUBLIC_` belong in the browser.
 
-## Try the review workflow
+| Variable | Purpose |
+| --- | --- |
+| `GROQ_API_KEY` | Server credential for live inference. |
+| `GROQ_MODEL` | Model override. Defaults to `openai/gpt-oss-20b`. |
+| `NEXT_PUBLIC_BRIEFREADY_SUPABASE` | Set to `0` for local accounts or `1` for Supabase. |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL for cloud mode. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public client key for cloud mode. |
+| `BRIEFREADY_LIMIT_SECRET` | Server-only shared quota credential. Its digest must match the database entry. |
+| `SUPABASE_SECRET_KEY` | Server-only credential for cloud account deletion. |
+| `BRIEFREADY_SITE_URL` | Trusted public origin for Supabase recovery links. |
+| `SMTP_URL` and `MAIL_FROM` | Mail transport and sender for local account email delivery. |
 
-- **Separate a feature from its implementation.** In the clinic example, choose instant reservation. Open the brief and verify that the tentative choice has not become a commitment.
-- **Review a clarification.** Enter "Collect preferred times. Reception will call to confirm." Review the evidence, resolve any flagged conflict and accept the reply. Check that the launch date stays open.
-- **Prepare a handoff.** Preview the brief, select confirmed work and use **Copy everything**. The checklist preview uses boxes and the copied text uses Markdown. Budget and timing questions retain their original wording where available.
+Restart the development server after editing the environment. Rebuild hosted releases when public variables change.
 
-## What you can trust
+</details>
 
-**Confirmed** means the request explicitly supports the finding. A source match shows where the words came from. The reviewer still needs to check their meaning. Missing requirements remain open questions. Only selected, eligible deliverables enter the checklist.
+<details>
+<summary><strong>Production and database setup</strong> · SQLite, Supabase and Vercel</summary>
 
-## Limitations
+For a local production build, run `npm run build` and then `npm start`. SQLite stores local accounts and project data in `.briefready/history.sqlite`. Passwords use salted scrypt hashes. Request text is stored in plaintext. Restrict access to the database and use a persistent disk.
 
-- Guest recovery is off by default. Select **Keep draft after refresh in this tab** on Request, then **Restore guest draft** after a reload. Clearing the checkbox removes the stored copy.
-- Input is limited to 10,000 characters. Provider availability, quota and response quality vary. After a failed analysis, retry or draft manually from the retained request.
+For a new cloud deployment, follow the [cloud release guide](docs/cloud-release.md).
+
+1. Apply the [history migration](supabase/migrations/20261218061912_briefready_history.sql) and [shared quota migration](supabase/migrations/20261219062013_shared_analysis_limits.sql) to the intended Supabase project.
+2. Register the digest of your quota secret as described in [Shared analysis limits](docs/cloud-release.md#shared-analysis-limits). Keep the original secret on the server.
+3. Configure [password recovery](docs/cloud-release.md#password-recovery) and the production domain.
+4. Set the production environment variables and deploy. The [build guard](next.config.ts) checks for missing analysis and cloud settings. It cannot determine whether their values are valid.
+
+Switching storage modes does not migrate existing accounts or merge project histories. Keep the original database available.
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Client request] --> B{Prepared example?}
+    B -->|Yes| C[Prepared findings]
+    B -->|No| D[Analysis API]
+    D -->|Recognised request| E[Local rules]
+    D -->|Needs model| F[Cache and quota checks]
+    F -->|New job| G[Groq]
+    E --> H[Evidence validation]
+    G --> H
+    F -->|Cached result| I[Review]
+    C --> I
+    H --> I
+    I --> J[Brief and exports]
+    I -->|Signed in| K[(SQLite or Supabase)]
+```
+
+| Layer | Technology | Entry point |
+| --- | --- | --- |
+| Workspace | Next.js 16, React 19, TypeScript, Inter | [Workspace](src/features/review/Workspace.tsx) · [Styles](src/app/briefready.css) |
+| Review | Decision cards, reply comparisons and Scope Forks | [Assembly](src/features/review/Assembly.tsx) |
+| Analysis | Next.js route handlers, local rules and Groq | [API](src/app/api/analyse/route.ts) · [Extraction](src/lib/ai/groq.ts) |
+| Evidence | Zod schemas, source offsets and conflict rules | [Validation](src/lib/domain/brief.ts) · [Conflicts](src/lib/domain/scope-conflicts.ts) |
+| Readiness and export | Priority groups, dependency links and document composition | [Project logic](src/features/review/project.ts) |
+| Identity and storage | SQLite or Supabase Auth and Postgres | [Account API](src/app/api/account/route.ts) · [Database diagrams](docs/architecture.md) |
+| Quality checks | Vitest and Playwright | [Unit tests](tests/unit) · [Browser scenarios](tests/e2e) |
+
+<details>
+<summary><strong>Analysis API</strong> · Request example, response fields and failure handling</summary>
+
+With the app running, this example exercises the local list parser.
+
+```sh
+curl -sS http://localhost:3000/api/analyse \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Add a gallery, a blog and a contact form."}'
+```
+
+A successful response includes three main fields.
+
+| Field | Meaning |
+| --- | --- |
+| `findings` | Decisions with IDs, categories, statuses and statements. Evidence includes the source ID, exact quote and character offsets. Missing items have no quote. |
+| `questions` | Clarification questions linked to findings by ID. |
+| `estimation` | Readiness, unresolved counts and blockers with reasons, questions and affected IDs. |
+
+The server validates the input before reserving provider capacity. For a throttled response, respect the `Retry-After` header. The [limiter](src/lib/server/analysis-limit.ts) tracks session and shared capacity.
+
+</details>
+
+## Privacy and recovery
+
+> [!WARNING]
+> Remove credentials, personal identifiers and confidential material before submission. A guest session can still make a live provider request. Signed-in live submissions can save the original message even if analysis later fails.
+
+- Input is limited to 10,000 characters. After a failed analysis, retry, draft manually or choose **Start local review** when available. Check the 30 or fewer unconfirmed excerpts against the original for omissions.
 - Exact quotations establish where wording came from. They cannot prove that the interpretation is right. Review missing decisions, conflicts and checklist suggestions before sharing.
 - Live analysis allows 4 jobs per browser session and 12 total per rolling minute. Each job can use two provider calls. [Configure Supabase shared limits](docs/cloud-release.md#shared-analysis-limits) for multiple instances. Standalone mode without a limit secret enforces both caps per process. Local rules and cache hits consume no slots.
 - A worker can hold up to 64 successful analysis results, including evidence quotes, in memory for 30 seconds. Reuse requires the same session cookie, model and exact request. Avoid pasting secrets.
 
-## Verification
+## Troubleshooting
 
-The [Round 3 release checks](docs/technical-evaluation.md) recorded 219 passing unit tests. The local production build passed. Chrome passed 61 checks with screenshot capture and the virtual screen reader enabled. The opt-in live Groq test was skipped.
+| Symptom | What to do |
+| --- | --- |
+| The example uses prepared findings | Select **Use live analysis** before editing the request. |
+| An estimate still shows blockers | Expand **What blocks the estimate?** and check for unanswered dependencies or reopened decisions. |
+| A deliverable is absent from the checklist | Check that it is confirmed, eligible and selected. Look for a conflict or a later-phase qualifier. |
+| The preview differs from the edited brief | Review the latest decisions and compare your manual text before rebuilding. |
+| The server returns 400 or 413 | Check the JSON body, remove empty input and keep the text within the size limit. |
+| The retry button counts down | Wait for the indicated quota window. You can draft manually in the meantime. |
+| A quote cannot be matched safely | Compare the original text with the proposed wording. Retry or start a local review. |
+| The quota service is unavailable | Check the server logs, shared quota migration and matching secret digest. Redeploy after changing hosted variables. |
+| Live analysis times out | Keep the request, try a shorter section or use local review. Check the resulting excerpts for omissions. |
 
-The [navigation checks](tests/e2e/navigation.spec.ts) cover keyboard operation, an emulated phone keyboard viewport, touch navigation from Brief to Review and a virtual screen reader. At 320, 375 and 430 px they check that the next action fits, filters are visible without horizontal scrolling and filter changes update the screen-reader announcement. Physical phones, native screen readers and unfamiliar-user sessions remain unverified.
+## Evaluation
 
-```sh
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npm run test:e2e
-```
+The Round 3 commitments covered extraction accuracy, estimation blockers and revision history. The [20-decision scenario](tests/e2e/revisions.spec.ts) covers question ordering and linked blockers. The [review scenarios](tests/e2e/review.spec.ts) cover reply changes and export eligibility.
 
-Install Google Chrome for Playwright and leave port 3100 free. The browser suite starts the production build. To serve it yourself after building, run `npm start`.
+<details>
+<summary><strong>Recorded extraction results and pilot simulation</strong> · Scope and limitations</summary>
 
-To refresh the README and walkthrough images after a build, run this in PowerShell. The test captures the offline clinic example for the README and uses a fixed analysis response for the desktop and mobile walkthrough.
-
-```powershell
-$env:CAPTURE_DEMO = "1"
-try { npm run test:e2e -- demo.spec.ts } finally { Remove-Item Env:CAPTURE_DEMO }
-```
-
-Optional live tests send synthetic text to Groq and consume quota. In PowerShell, after configuring the key and building, run
-
-```powershell
-$env:TEST_LIVE_GROQ = "1"
-npm run test:e2e -- --grep "live Groq"
-node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/live-evaluation.test.ts
-Remove-Item Env:TEST_LIVE_GROQ
-```
-
-## Round 3 extraction results
-
-The [recorded evaluation](fixtures/requests/evaluation-results.json) completed all [100 frozen synthetic requests](fixtures/requests/round3.jsonl) using the local parser, with **zero Groq calls**. The templates were known during development. These results measure performance on that wording.
+The [recorded evaluation](fixtures/requests/evaluation-results.json) completed all [100 frozen synthetic requests](fixtures/requests/round3.jsonl) using the local parser, with **zero Groq calls**. The templates were known during development. These figures describe the recorded snapshot. They do not establish Groq accuracy or performance on unfamiliar requests.
 
 | Measure | Result |
 | --- | --- |
@@ -178,50 +304,50 @@ The [recorded evaluation](fixtures/requests/evaluation-results.json) completed a
 
 The separate six-request wording test matched **15/18 checks**, including **10/12 deliverable checks**, before fixes. Five requests used Groq. After fixes, two requests completed with 6/6 checks matched before a rate limit stopped the rerun. A complete post-fix result and a Groq-only score remain unavailable.
 
-See the [technical evaluation](docs/technical-evaluation.md) for scoring, omissions, test coverage and limitations. The [progress log](docs/round-progress.md) preserves earlier runs and the original targets. To run the frozen benchmark again, configure the server key first. This command may consume provider quota.
+See the [technical evaluation](docs/technical-evaluation.md) for scoring and omissions, and the [progress log](docs/round-progress.md) for earlier runs.
 
-```powershell
-$env:TEST_ROUND3 = "1"
-node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/round3.test.ts
-Remove-Item Env:TEST_ROUND3
+### Usability pilot
+
+The [simulation](tests/e2e/pilot-synthetic.md) used synthetic sessions. Three of five completed unaided, below the target of four. The simulated median time reduction was 36% across four completed pairs. A [pilot with real users](REVIEW-PILOT.md) remains outstanding.
+
+</details>
+
+## Development checks
+
+Install Google Chrome and leave port 3100 free. The browser suite starts the production build with isolated account storage.
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
 ```
 
-## Five-Scenario Usability Simulation
+To refresh the three screenshots after building, run this in a POSIX shell.
 
-The [five synthetic scenarios](tests/e2e/pilot-synthetic.md) test how the calculator handles unaided, assisted and incomplete tasks against the [pilot targets](REVIEW-PILOT.md).
+```sh
+CAPTURE_DEMO=1 npm run test:e2e -- demo.spec.ts --grep "capture README clinic journey"
+```
 
-| Measure | Simulated result | Target |
-| --- | --- | --- |
-| Unaided completion | 3 of 5 | 4 of 5 |
-| Median time reduction | 36% | At least 30% |
+In PowerShell, use
 
-Four scenarios finished, including one with assistance. Across those four pairs, the simulated median was 6 min 15 sec manually and 4 min in BriefReady. The incomplete scenario counts against unaided completion and is excluded from both timing medians.
+```powershell
+$env:CAPTURE_DEMO = "1"
+try { npm run test:e2e -- demo.spec.ts --grep "capture README clinic journey" }
+finally { Remove-Item Env:CAPTURE_DEMO }
+```
 
-Run `node tests/e2e/score-pilot.mjs tests/e2e/pilot-synthetic.md` to reproduce the simulation.
+## Roadmap and contributors
 
-## My Projects and accounts
+The [milestone roadmap](docs/roadmap.md) covers release preparation, unfamiliar request wording, client handoff and clearer dependency paths. The [architecture guide](docs/architecture.md) includes the request flow and database relationships.
 
-Guests can try the prepared examples without signing in. Choose **Sign in → Create account** to keep projects across sessions. Live submissions save the original request before analysis. Active live projects autosave, and examples require **Save current version**.
+Before submitting a change, use synthetic examples, keep client data and credentials out of the repository, and include a regression case for any change to evidence, readiness or export behavior.
 
-Open **My Projects** to start a **New Project**, search by project name, request, draft, question or reply, sort by readiness or last update, resume, rename, duplicate, archive or delete a project. Choose **History** to compare a saved version with the current brief. Wait for **Version saved** before leaving. Account settings and sign-out are in the profile menu.
+---
 
-For cloud accounts see the [Supabase setup](docs/cloud-release.md). See [technical results](docs/round-progress.md) for test coverage and limitations.
-
-With cloud mode disabled, the Node server uses SQLite at `.briefready/history.sqlite`. Use a persistent writable disk for accounts and history. Passwords use salted scrypt hashes. Request text is stored as plaintext in the database. The browser test server uses an in-memory database.
-
-## Remaining validation
-
-1. Use the [pilot session sheet](tests/e2e/pilot.md) to measure unaided completion, time and points of confusion with five unfamiliar users. Retest changes with a fresh group.
-2. Check touch, the on-screen keyboard and native screen readers on physical iOS and Android devices.
-3. Complete the independent rerun when quota allows, then evaluate fresh requests that were never used for fixes.
-4. Verify cloud email delivery, password reset and cross-session access with a controlled mailbox before public release.
-
-## Technical documentation
-
-- [System architecture and database diagrams](docs/architecture.md)
-- [Technical evaluation and release gaps](docs/technical-evaluation.md)
-- [Cloud access and password recovery](docs/cloud-release.md)
-
-## Team
-
-Binary Beans · Rwitabrato Hanpal and Anushka Ghosh
+<p align="center">
+  <strong>Built by Binary Beans</strong><br/>
+  Rwitabrato Hanpal &amp; Anushka Ghosh<br/><br/>
+  <a href="LICENSE">MIT License</a> · <a href="https://briefready-olive-tau.vercel.app">Open BriefReady</a> · <a href="#briefready">Back to top</a>
+</p>

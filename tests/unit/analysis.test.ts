@@ -4,6 +4,43 @@ import { exportBrief } from "../../src/lib/domain/brief";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("asks about currency and relative dates without inventing numbers",async()=>{
+  const parts=["We need a store.","Budget is 20k.","Ship within two weeks."];
+  provider(parts.map(explicit));
+  const d=await analyse(parts.join(" "));
+  for(const quote of parts.slice(1))
+    expect(d.findings.some(f=>f.status==="unclear" && f.evidence[0]?.quote===quote)).toBe(true);
+});
+
+it("merges equivalent product searches but keeps the staff qualifier",async()=>{
+  const parts=["Add product search.","Search for products.","Add staff product search."];
+  provider(parts.map(explicit));
+  const d=await analyse(parts.join(" "));
+  expect(d.findings.filter(f=>f.category==="deliverable").map(f=>f.statement)).toEqual([parts[0],parts[2]]);
+});
+
+it("preserves both phases of an informal payment correction",async()=>{
+  provider([explicit("Students should order beforehand")]);
+  const draft=await analyse("Students should order beforehand, maybe pay online later. Actually, management wants payments from day one.");
+  expect(draft.findings.find(f=>f.conflict)?.evidence.map(e=>e.quote)).toEqual([
+    "maybe pay online later","management wants payments from day one"
+  ]);
+});
+
+it("keeps omitted conversational requests open with exact evidence",async()=>{
+  provider([explicit("Show the menu.")]);
+  const text="Show the menu. Could we offer pickup? Maybe delivery later. We need it before the festival.";
+  const draft=await analyse(text);
+  for(const quote of ["Could we offer pickup?","Maybe delivery later.","We need it before the festival."])
+    expect(draft.findings.some(f=>f.status==="unclear" && f.evidence.some(e=>text.slice(e.start,e.end)===quote))).toBe(true);
+});
+
+it("does not treat a related noun as evidence of a different operation",async()=>{
+  provider([{...explicit("View invoices."),topic:"Export invoices"}]);
+  const draft=await analyse("View invoices.");
+  expect(draft.findings.some(f=>f.status==="confirmed" && f.category==="deliverable")).toBe(false);
+});
+
 function explicit(quote:string) {
   return {
     category:"deliverable", status:"confirmed",  quote, topic:quote,

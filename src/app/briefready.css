@@ -1688,4 +1688,12 @@ dialog.authPanel::before {
   .draftPreview :is(.briefItem,.briefDecision) { break-after:avoid }
   .draftPreview .evidenceLine { break-before:avoid }
   .draftPreview div { orphans:3; widows:3 }
+  .briefready .draftPreview > div:first-child { font-size:20pt; font-weight:700; break-after:avoid }
+  .briefready .draftPreview h2 { border-top:1pt solid #85a294; padding-top:8pt; margin-top:16pt; break-after:avoid }
+  .briefready .draftPreview .evidenceLine { margin-left:12pt; font-size:10pt; color:#395548 }
+}
+.briefready .queue .mobileJump { display:none }
+@media screen and (max-width:760px) {
+  .briefready .side .queue .mobileJump { display:grid; gap:4px; flex:1 0 100%; min-width:0; font-size:13px }
+  .briefready .mobileJump select { width:100%; min-width:0; min-height:44px; font-size:16px }
 }

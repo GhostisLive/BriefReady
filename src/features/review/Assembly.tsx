@@ -2,6 +2,7 @@
 
 import { ActionMark } from "./ActionMark";
 import { DeskArt } from "./DeskArt";
+import { scopePhase } from "./project";
 import { diffWordsWithSpace } from "diff";
 import { Fragment, useState } from "react";
 import { decisionProgress, updatePieces, recordChange, revisionWarnings, suggestAffected, readiness, affectedKeys, blockerReason, Answers, Piece, Project, blockerProgress, openQuestions, priorities, priority, unanswered } from "./project";
@@ -254,6 +255,7 @@ export default function Assembly({ project, answers, selected: active, select, c
 }) {
   const { pieces, dismissed = [] } = project;
   const [expanded,setExpanded] = useState(false);
+  const [compact,setCompact] = useState(pieces.length>8);
 
   const [filter, setFilter] = useState("All");
   const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Scope Fork", ...priorities];
@@ -371,6 +373,7 @@ export default function Assembly({ project, answers, selected: active, select, c
         </span>
         <div className="flex boardlabel">
           <h2>Project decisions</h2>
+          {pieces.length>3 && <button type="button" className="link" aria-pressed={compact} onClick={()=>setCompact(!compact)}>Compact view</button>}
           <progress aria-label="Decisions covered" value={pieces.length-open} max={pieces.length || 1}/>
           <span aria-live="polite">{pieces.length-open} of {pieces.length}</span>
         </div>
@@ -389,7 +392,7 @@ export default function Assembly({ project, answers, selected: active, select, c
             <span className="mono">{number(pieces.indexOf(p))} / {answer ? "Client answer" : p.conflict ? "Conflict" : p.reply ? "Check reply" : p.type==="confirmed" ? "Confirmed" : p.type==="missing" ? "Missing" : "Unclear"}</span>
             {p.versions?.length ? <span className="changeFlag" data-change={p.versions.at(-1)?.change}>{p.versions.at(-1)?.change}</span> : null}
             <strong>{p.constraint && !answer ? "Constraint · " : ""}{p.name}</strong>
-            {(answer || p.evidence.length>0) && <small>{answer || p.evidence.map(e=>"“"+e.quote+"”").join(" · ")}</small>}
+            {(!compact || p.key===selected || p.conflict) && (answer || p.evidence.length>0) && <small>{answer || p.evidence.map(e=>"“"+e.quote+"”").join(" · ")}</small>}
           </button></Fragment>;
         })}</div>
       </section>
@@ -401,7 +404,7 @@ export default function Assembly({ project, answers, selected: active, select, c
           <p>{piece.conflict ? "Check the conflicting wording with the client before confirming this work." : answers[selected] ? "The accepted reply is included in the brief." : piece.type==="confirmed" ? "The client explicitly requested this work in the highlighted text." : piece.type==="missing" ? "The request leaves this detail open. Ask the client before assuming an answer." : "The wording allows more than one interpretation. Confirm what the client meant."}</p>
         </details>
         <div className="question">
-          <div className="tag">Decision {number(index)} / {answers[selected] ? "Client answer" : !needsAnswer ? "Confirmed" : piece.reply ? "Review reply" : "Needs clarification"}</div>
+          <div className="tag">Decision {number(index)} / {answers[selected] ? "Client answer" : !needsAnswer ? "Confirmed" : piece.reply ? "Review reply" : "Needs clarification"}{scopePhase(piece) && " · "+scopePhase(piece)}</div>
           {needsAnswer && <p className="hint"><b>{priority(piece)===priorities[0] ? "Estimation blocker" : piece.preference ? "Preference" : "Development decision"}</b> · {blockerReason(piece) || "You can estimate before the client answers."}</p>}
           {needsAnswer && piece.question && (!piece.reply || piece.answerDraft!==undefined)
             ? <ClientQuestion key={piece.key + piece.question} text={piece.question}/>
@@ -415,6 +418,11 @@ export default function Assembly({ project, answers, selected: active, select, c
           setFilter("All");
         }}>Dismiss this finding</button>
         <div className="queue">
+          {visible.length>1 && <label className="mobileJump">Jump to decision
+            <select value={selected} onChange={event=>moveTo(visible.find(p=>p.key===event.target.value)!)}>
+              {visible.map(p=><option key={p.key} value={p.key}>{number(pieces.indexOf(p))} · {p.name}</option>)}
+            </select>
+          </label>}
           <button type="button" className="link backToBoard" onClick={() => document.getElementById("decision-" + index)?.focus()}>
             Back to decision
           </button>

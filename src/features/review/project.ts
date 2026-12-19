@@ -1,5 +1,6 @@
-import { checklistWording, parseDraft } from "../../lib/domain/brief";
+import { checklistWording, deferredScope, parseDraft } from "../../lib/domain/brief";
 import { fixture, sample } from "./example";
+import { requestClauses } from "../../lib/domain/conversation";
 
 type RequirementVersion = {
   change:"Added"|"Removed"|"Modified"|"Reopened"|"Accepted";
@@ -111,6 +112,32 @@ function findingTitle(f: ReturnType<typeof parseDraft>["findings"][number]) {
   return title.length <= 48 ? title : title.slice(0,48).replace(/\s+\S*$/,"") + "…";
 }
 
+export function partialProject(source:string):Project | undefined {
+  if(source.length>10000) return;
+  const pieces:Piece[]=requestClauses(source).slice(0,30).map(({quote,start,end,question,category},i)=>({
+    key:"local-"+i, name:quote.length>64 ? quote.slice(0,61)+"…" : quote,
+    type:"unclear",category,question,statement:quote,evidence:[{quote,start,end}],
+    why:"Local excerpt. Check the wording and confirm the scope with the client."
+  }));
+  if(pieces.length) return {title:"Partial draft · Review against the original request",source,overview:source,pieces,demo:false};
+}
+
+export function projectTitle(source:string,fallback:string) {
+  const subject=source.match(/\b(?:website|site|app|portal|platform|store) for (?:our |my |a |an |the )?([\p{L}\d&'-]+(?: [\p{L}\d&'-]+){0,5}?)(?=[.!?,;\n]|$| (?:with|that|and|where|to)\b)/iu);
+  const name=subject ? subject[1]+" "+subject[0].split(" ")[0] :
+    fallback.replace(/^(?:hi,? )?(?:please )?(?:we (?:need|want)|build|create|design|add|provide|include) (?:an? |the )?/i,"").replace(/[.!?]$/,"");
+  if(!subject && (!name.includes(" ") || name===fallback.replace(/[.!?]$/,""))) return fallback.replace(/[.!?]$/,"");
+  return name.charAt(0).toUpperCase()+name.slice(1,64);
+}
+
+export function scopePhase(piece:Piece) {
+  const wording=piece.reply?.reviewed ? piece.reply.text : piece.statement || piece.evidence.map(e=>e.quote).join(" ");
+  if(piece.conflict || piece.constraint || piece.category==="timing" || piece.category==="dependency") return;
+  const deferred=deferredScope(wording);
+  if(deferred) return deferred;
+  if(piece.deliverable && (piece.type==="confirmed" || piece.reply?.reviewed) && candidate(piece)) return "Required";
+}
+
 export function liveProject(source: string, response: unknown): Project {
   const payload=response && typeof response==="object" && "estimation" in response
     ? Object.fromEntries(Object.entries(response).filter(([key])=>key!=="estimation")) : response;
@@ -118,8 +145,8 @@ export function liveProject(source: string, response: unknown): Project {
   if (!data.findings.length) throw new Error("No project decisions were found. Add more detail and try again.");
   const event = /^(?:hi,? )?(?:we['’]re|we are) organi[sz]ing (?:an? )?(?:[\w-]+ ){0,4}?((?:music |film |food |art )?(?:festival|concert|conference|event)) and need a website\b/i.exec(source.trim());
   return {
-    title: event ? event[1].replace(/\b\w/g,letter=>letter.toUpperCase()) + " Website" : data.findings.find(f=>f.status==="confirmed" && f.category==="deliverable" &&
-      f.statement.length <= 64 && !f.statement.includes("\n"))?.statement.replace(/[.!?]$/, "") || "Client project", overview: source, source, demo: false,
+    title: event ? event[1].replace(/\b\w/g,letter=>letter.toUpperCase()) + " Website" : projectTitle(source,data.findings.find(f=>f.status==="confirmed" && f.category==="deliverable" &&
+      f.statement.length <= 64 && !f.statement.includes("\n"))?.statement || "Client project"), overview: source, source, demo: false,
     pieces: data.findings.map(f => {
       const question = data.questions.find(q => q.id === f.questionId);
       const name = findingTitle(f);
@@ -191,6 +218,17 @@ export function blockerReason(p: Piece) {
   }
 }
 
+const opposingPolicies=[
+  [/\b(?:pay (?:on|at) (?:pickup|collection|delivery)|cash only|offline payments?)\b/,/\b(?:prepay\w*|pay (?:upfront|in advance|online)|online payments? (?:required|mandatory)|payment before (?:pickup|collection|delivery))\b/],
+  [/\b(?:phase (?:2|two)|after launch|later release|can wait|post.launch)\b/,/\b(?:day (?:one|1)|at launch|first release|from the start|phase (?:1|one))\b/],
+  [/\b(?:without (?:registering|creating an account)|no account needed|guest access|guest checkout)\b/,/\b(?:account is mandatory|account required|sign[ -]?in (?:is )?required|must (?:register|sign in|log in)|members only)\b/],
+  [/\b(?:auto.confirm\w*|confirmed immediately|instant approval|without human intervention)\b/,/\b(?:needs? approval|staff must approve|pending approval|manual review|approved by staff)\b/],
+];
+
+function policyChange(old:string,next:string) {
+  return opposingPolicies.some(([a,b])=>a.test(old)&&b.test(next) || b.test(old)&&a.test(next));
+}
+
 export function revisionWarnings(piece:Piece,value:string) {
   const previous=piece.reply?.reviewed ? piece.reply : piece.history?.findLast(r=>r.reviewed);
   if(!previous || !value.trim()) return [];
@@ -210,7 +248,7 @@ export function revisionWarnings(piece:Piece,value:string) {
   const change=/\b(?:daily|weekly|monthly|yearly|manual|automatic|annually|\d+(?:[.,]\d+)?)\b/g;
   const before=old.match(change) ?? [], after=new Set(next.match(change) ?? []);
   const warnings:string[]=[];
-  if(incompatible || negative.test(old)!==negative.test(next) || (before.length && after.size && before.some(word=>!after.has(word))))
+  if(incompatible || policyChange(old,next) || negative.test(old)!==negative.test(next) || (before.length && after.size && before.some(word=>!after.has(word))))
     warnings.push("Possible contradiction with the accepted reply. Check the changed terms.");
   if(!/^(?:no|do not|don['’]t|never)\b/.test(next) &&
     (/\b(?:also|additionally|in addition|extra|new|plus)\b/.test(next) ||
@@ -219,21 +257,30 @@ export function revisionWarnings(piece:Piece,value:string) {
   return warnings;
 }
 
+function subject(value:string) {
+  return value.toLowerCase().replace(/\b(?:payments?|checkout|prepay|pay)\b/g,"payment")
+    .replace(/\b(?:bookings?|reservations?)\b/g,"booking")
+    .replace(/\b(?:sign[ -]?in|login|accounts?|registration|register)\b/g,"account")
+    .replace(/\b(?:approvals?|approve|approved|confirmations?)\b/g,"approval");
+}
+
 export function automaticLinks(piece:Piece,pieces:Piece[]) {
   const name=piece.name.trim().toLowerCase();
   const value=piece.answerDraft?.toLowerCase() ?? "";
-  const mentions=(s:string,phrase:string)=>phrase.length>=5 && (" "+s.replace(/[^\p{L}\p{N}]+/gu," ")+" ").includes(" "+phrase+" ");
+  const mentions=(s:string,phrase:string)=>phrase.length>=5 && (" "+subject(s).replace(/[^\p{L}\p{N}]+/gu," ")+" ").includes(" "+subject(phrase)+" ");
   const linked=new Set([piece.key,...(piece.affected ?? [])]);
   const targets=pieces.filter(p=>p.key!==piece.key && !piece.skippedLinks?.includes(p.key));
   for(const p of targets) {
-    const contradiction=p.reply?.reviewed && mentions(value,p.name.toLowerCase()) &&
+    const sharedSubject=subject(p.name).match(/\b(?:payment|account|booking|approval)\b/g)?.some(term=>mentions(value,term));
+    const contradiction=p.reply?.reviewed && (mentions(value,p.name.toLowerCase()) ||
+      sharedSubject && policyChange(p.reply.text.toLowerCase(),value)) &&
       revisionWarnings(p,value).some(w=>w.startsWith("Possible contradiction"));
     if(contradiction || (piece.questionId && p.questionId===piece.questionId) ||
       (/\b(?:remove|exclude|cancel|replace|disable|drop|omit)\b/.test(value) && mentions(value,p.name.trim().toLowerCase()))) linked.add(p.key);
   }
   // Traverse prerequisites from changed work to dependants. Visited keys stop cycles.
-  const dependencies=targets.map(p=>({p,requirements:p.evidence.flatMap(e=>e.quote.toLowerCase()
-    .split(/\b(?:depends on|requires|only after|relies on|cannot start until|is blocked by)\b/).slice(1))}));
+  const dependencies=targets.map(p=>({p,requirements:[...p.evidence.map(e=>e.quote),p.reply?.reviewed?p.reply.text:""]
+    .flatMap(text=>text.toLowerCase().split(/\b(?:depends? on|requires?|only after|relies on|cannot (?:start|proceed) until|is blocked by|once|needs? access to|is triggered by|is contingent on|can['’]t start until|must wait for)\b/).slice(1))}));
   for(const key of linked) {
     const title=key===piece.key?name:pieces.find(p=>p.key===key)?.name.trim().toLowerCase();
     if(!title) continue;
@@ -297,6 +344,11 @@ function groupedQuestions(pieces: Piece[], render: (p: Piece, i: number) => stri
 
 export const questions = (pieces: Piece[]) => groupedQuestions(pieces,(p,i) => (i+1) + ". " + p.question);
 
+export function clarificationDocument(title:string,open:Piece[]) {
+  return [title+" — Client questions","Please reply below each question. Start with the items that affect the estimate.",
+    groupedQuestions(open,(p,i)=>[String(i+1)+". "+p.name,p.question,"Your answer ____________________________________"].join("\n"))].join("\n\n");
+}
+
 export function compose(project: Project, answers: Answers) {
   const open = openQuestions(project.pieces, answers);
   const confirmed = project.pieces.filter(p => p.type === "confirmed" && !p.conflict && !p.reply);
@@ -307,22 +359,30 @@ export function compose(project: Project, answers: Answers) {
   const dependencies = confirmed.filter(p=>p.category==="dependency");
   const clientOwned = dependencies.filter(p=>/\b(client|we will|we'll|we provide|our team)\b/i.test(p.statement ?? ""));
   const external = dependencies.filter(p=>!clientOwned.includes(p));
-  const scope = confirmed.filter(p => !p.constraint && !dependencies.includes(p)).map(p => {
+  const deferred=confirmed.filter(p=>["Optional","Future phase"].includes(scopePhase(p) ?? ""));
+  const scope = confirmed.filter(p => !p.constraint && !dependencies.includes(p) && !deferred.includes(p)).map(p => {
     const quotes = p.evidence.map(e => "“" + e.quote + "”").join(" ");
     return `• ${p.name}\n  ${quotes}`;
   });
   const replies = answered.map(p => `• ${p.name} — ${answers[p.key]}`);
   const decisions = groupedQuestions(open, (p, i) => {
+    const phase=scopePhase(p);
     const context = p.category === "timing" || p.category === "constraint" || /budget|deadline/i.test(p.name)
       ? p.evidence.map(e => "   Client wording — “" + e.quote + "”\n").join("") : "";
-    return `${i + 1}. ${p.name}${p.edit ? " (draft: " + p.edit + ")" : ""} — To be confirmed\n${context}   ${p.question}`;
+    return `${i + 1}. ${p.name}${phase ? " ("+phase+")" : ""}${p.edit ? " (draft: " + p.edit + ")" : ""} — To be confirmed\n${context}   ${p.question}`;
   });
+  const blockers=open.filter(p=>priority(p)===priorities[0]);
   return [
     project.demo ? `${project.title} — Project brief\nDraft for review` : "Project brief\nDraft for review",
     project.demo ? "Project overview" : "Original request",
     project.overview,
+    "Estimation readiness",
+    !project.pieces.length ? "No active decisions to estimate." : blockers.length ?
+      "Blocked by "+blockers.length+" of "+project.pieces.length+" decisions. Resolve "+blockers.map(p=>p.name).join(", ")+"." :
+      "Ready to estimate. "+open.length+" remaining questions.",
     "Confirmed scope",
     scope.join("\n\n") || "No scope confirmed yet.",
+    ...(deferred.length ? ["Outside the current estimate",deferred.map(p=>"• "+scopePhase(p)+" — "+p.name).join("\n")] : []),
     ...(excluded.length ? ["Exclusions", excluded.map(p=>"• "+p.statement).join("\n")] : []),
     ...(clientOwned.length ? ["Client responsibilities", clientOwned.map(p=>"• "+p.statement).join("\n")] : []),
     ...(project.assumptions?.trim() ? ["Assumptions to confirm", project.assumptions.trim()] : []),
@@ -371,6 +431,11 @@ export function updatePieces(pieces: Piece[], key: string, patch: Partial<Piece>
     }
     if (!affected.has(p.key)) return p;
     return recordChange({...p, type:"unclear" as const, reviewed:false, conflict:true,
+      why:"Reopened because “"+source?.name+"” "+(reopening?"was reopened":"has a new reply")+". "+
+        (source?.affected?.includes(p.key) ? "You linked these decisions." :
+        source?.questionId && source.questionId===p.questionId ? "They share the same client question." :
+        reply && revisionWarnings(p,reply.text).some(w=>w.startsWith("Possible contradiction")) ? "The new wording may contradict the earlier answer." :
+        "A linked prerequisite or scope decision may have changed."),
       question:p.question || "What should change about " + p.name + "?",
       relatedHistory:p.revision ? [...(p.relatedHistory ?? []),p.revision] : p.relatedHistory,
       revision:reply ? {text:reply.text,question:reply.question} : undefined,

@@ -1,4 +1,34 @@
 import { expect, it } from "vitest";
+import { partialProject, projectTitle, scopePhase, clarificationDocument } from "../../src/features/review/project";
+
+it("keeps optional and later work separate from reviewed commitments",()=>{
+  const pieces:Piece[]=["Add a map","Optional map","Add a map after launch"].map((quote,i)=>({
+    key:String(i),name:"Map",type:"confirmed",why:"",statement:quote,deliverable:true,reviewed:true,
+    evidence:[{quote,start:0,end:quote.length}]
+  }));
+  expect(pieces.map(scopePhase)).toEqual(["Required","Optional","Future phase"]);
+  expect(checklist(pieces)).toBe("- [ ] Add a map");
+  expect(projectTitle("We need a website for our dental clinic with a map.","Map")).toBe("Dental clinic website");
+  const question={...pieces[0],question:"Which address?",answerDraft:"private draft"};
+  expect(clarificationDocument("Clinic",[question])).toContain("Which address?");
+  expect(clarificationDocument("Clinic",[question])).not.toContain("private draft");
+});
+
+it("links a payment reversal to checkout and its downstream work",()=>{
+  const source:Piece={key:"a",name:"Order process",type:"unclear",why:"",evidence:[],answerDraft:"Customers must pay in advance."};
+  const checkout:Piece={...source,key:"b",name:"Checkout policy",reply:{text:"Pay at pickup.",question:"When?",reviewed:true}};
+  const invoice:Piece={...source,key:"c",name:"Invoice",reply:{text:"Send once payment policy is settled.",question:"When?",reviewed:true}};
+  expect(affectedKeys(source,[source,checkout,invoice])).toEqual(["a","b","c"]);
+  expect(affectedKeys({...source,skippedLinks:["b"]},[source,checkout,invoice])).toEqual(["a"]);
+});
+
+it("keeps partial drafts unconfirmed and preserves repeated evidence offsets",()=>{
+  const text="Maybe pickup later. Budget is 50.50. Maybe pickup later.";
+  const draft=partialProject(text)!;
+  expect(draft.pieces.map(p=>p.evidence[0].start)).toEqual([0,text.indexOf("Budget"),text.lastIndexOf("Maybe")]);
+  expect(draft.pieces.every(p=>p.type==="unclear")).toBe(true);
+  expect(checklist(draft.pieces)).toHaveLength(0);
+});
 import { estimation, checklist, compose, updatePieces, affectedKeys, revisionWarnings, suggestAffected, type Piece } from "../../src/features/review/project";
 
 it.each([

@@ -147,6 +147,10 @@ test("resuming old and current requests never writes history until an edit", asy
   await projects.click();
   await expect(page.getByText("Save current version")).toBeDisabled();
   await expect(page.locator(".projectSheet")).toHaveCount(3);
+  await page.locator(".projectSheet").last().getByText("Duplicate this version").click();
+  await expect.poll(()=>writes.at(3)).toBe("First draft");
+  await expect(page.locator(".projectSheet")).toHaveCount(2);
+  await expect(page.locator(".projectSheet").first()).toContainText("(copy)");
 });
 
 test("New Project opens a blank request and protects unsaved work",async ({page})=>{

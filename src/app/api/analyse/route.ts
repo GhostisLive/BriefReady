@@ -79,7 +79,11 @@ async function reserveAndInfer(visitor:string,text:string,key:string) {
   try {
     const limit=await analysisLimit(visitor);
     if(limit.seconds) return limited(limit);
-  } catch {
+  } catch (cause) {
+    if(process.env.NODE_ENV==="production") console.warn("Analysis quota unavailable",{
+      reason:cause instanceof Error && cause.message==="Missing limit configuration" ? "missing_configuration" :
+        cause instanceof Error && cause.name==="TimeoutError" ? "timeout" : "shared_limit_error"
+    });
     return Response.json({error:"Analysis quota service unavailable. Retry or draft manually."},{status:503});
   }
   const result=await infer(text,visitor);

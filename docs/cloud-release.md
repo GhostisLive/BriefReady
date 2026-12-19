@@ -1,5 +1,9 @@
 # BriefReady cloud release
 
+Vercel production builds require `NEXT_PUBLIC_BRIEFREADY_SUPABASE=1`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GROQ_API_KEY` and `BRIEFREADY_LIMIT_SECRET`. Set the last two as server-only secrets. The quota secret must match the registered database digest described below. A missing variable stops the build. Presence alone cannot establish that a credential is valid. Redeploy after changing a variable.
+
+If analysis fails, check the server log for `Analysis quota unavailable`. A timeout or shared limit error leaves provider access blocked. Users can choose **Start local review** to work from up to 30 excerpts without another provider call. The draft can omit details and starts with no confirmed work. Normal project saving still applies.
+
 Use Node 24 and npm ci. Apply supabase/migrations/20261218061912_briefready_history.sql once to a new Supabase project. The supplied project already has this migration.
 
 Set NEXT_PUBLIC_BRIEFREADY_SUPABASE=1, NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY before building and at runtime. Keep GROQ_API_KEY and SUPABASE_SECRET_KEY in server-only hosting secrets. The latter enables account deletion. Never put a secret key in browser code. Leave BRIEFREADY_TEST_DB unset. Use a dedicated auth project because account deletion removes the auth identity.
