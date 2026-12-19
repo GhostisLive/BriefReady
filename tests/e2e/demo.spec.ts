@@ -181,7 +181,7 @@ test.describe("first visit on a phone",()=>{
 });
 
 if (process.env.CAPTURE_DEMO==="1") test("capture README clinic journey",async({page})=>{
-  await page.setViewportSize({width:1440,height:960});
+  await page.setViewportSize({width:1280,height:900});
   await page.goto("/");
   await page.getByText("Try the clinic example offline").click();
   const capture = async (name:string)=>{
@@ -192,8 +192,9 @@ if (process.env.CAPTURE_DEMO==="1") test("capture README clinic journey",async({
   await capture("request");
   await page.getByText("Find the missing pieces").click();
   await expect(page.locator("#inspector")).toHaveAccessibleName("Appointment booking");
-  await capture("review");
   await page.getByRole("radio",{name:/Reserve a slot/}).check();
+  await expect(page.locator("#inspector .quote mark.active")).toContainText("book appointments");
+  await capture("review");
   await page.getByLabel("Client answer").fill("Collect preferred times. Reception will call to confirm.");
   await page.getByText("Review client answer").click();
   await page.getByRole("checkbox",{name:/I checked/}).check();

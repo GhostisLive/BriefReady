@@ -45,7 +45,7 @@ Imagine a client asks for *online booking*. A request form and a live reservatio
 
 ### 1 · Find the missing decision
 
-Choose **Find the missing pieces**, then open **Appointment booking**. The highlighted sentence shows why the app raised the question. The request also leaves out the launch date.
+Choose **Find the missing pieces**, then open **Appointment booking**. Review keeps the full original request visible and highlights the relevant wording in yellow. For longer messages, use **Jump to quote** to find the evidence in context. The clinic's request also leaves out the launch date.
 
 A **Scope Fork** compares two interpretations of the same requirement.
 
@@ -324,17 +324,17 @@ npm run build
 npm run test:e2e
 ```
 
-To refresh the three screenshots after building, run this in a POSIX shell.
+To refresh the desktop screenshots and mobile walkthrough after building, run this in a POSIX shell.
 
 ```sh
-CAPTURE_DEMO=1 npm run test:e2e -- demo.spec.ts --grep "capture README clinic journey"
+CAPTURE_DEMO=1 npm run test:e2e -- demo.spec.ts --grep "capture README clinic journey|clinic review with keyboard at 375px"
 ```
 
 In PowerShell, use
 
 ```powershell
 $env:CAPTURE_DEMO = "1"
-try { npm run test:e2e -- demo.spec.ts --grep "capture README clinic journey" }
+try { npm run test:e2e -- demo.spec.ts --grep "capture README clinic journey|clinic review with keyboard at 375px" }
 finally { Remove-Item Env:CAPTURE_DEMO }
 ```
 

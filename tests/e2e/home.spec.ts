@@ -145,6 +145,22 @@ test("new sessions start on Request and sample output requires the exact sample"
   await expect(page.getByRole("button", {name:"Review",exact:true})).toBeDisabled();
 });
 
+test("original request keeps the selected evidence highlighted in context",async({page})=>{
+  await page.goto("/");
+  await page.getByLabel("Offline example").selectOption("Bakery website");
+  const source=await page.locator("#request").inputValue();
+  await page.getByText("Find the missing pieces").click();
+  const inspector=page.locator("#inspector");
+  await expect(inspector.getByRole("heading",{name:"Original request"})).toBeVisible();
+  for(const [name,quote] of [["Deadline","soon"],["Visual style","modern and premium"]]){
+    await page.locator(".board").getByRole("button",{name:new RegExp(name,"i")}).click();
+    await expect(inspector.locator(".quote")).toHaveText("“"+source+"”");
+    const highlight=inspector.locator(".quote mark.active");
+    await expect(highlight).toHaveText(quote);
+    await expect(highlight).toHaveCSS("background-color","rgb(246, 214, 108)");
+  }
+});
+
 test("live failures preserve the request", async ({page}) => {
   await page.route("**/api/analyse", route => route.fulfill({status:502,json:{error:"Analysis failed."}}));
   await page.goto("/");

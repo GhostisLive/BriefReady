@@ -84,9 +84,6 @@ body{margin:0;background:#f4f2e9}
 .briefready .boardlabel{margin-bottom:8px}
 .briefready .quote{margin-top:10px;white-space:pre-wrap}
 .side .quote { overflow-wrap:anywhere }
-.excerpt mark + mark { margin-left:10px }
-.fullRequest summary { padding-block:10px; cursor:pointer; font-size:14px; font-weight:600 }
-.side:has(.fullRequest[open]) .excerpt { display:none }
 .briefready .reviewtools .replyLabel { margin:12px 0 0; font-weight:650; font-size:14px }
 .briefready .replyLabel + .answer { margin-top:5px }
 .briefready .rationale{color:#50594f}

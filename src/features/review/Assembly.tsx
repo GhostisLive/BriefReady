@@ -19,24 +19,19 @@ function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
     {full}
     {!spans.length && <p className="hint">No matching wording found.</p>}
   </>;
-  return <>
-    {spans.length ? <p className="quote excerpt">{spans.map(span =>
-      <mark className="active" key={span.start}>{span.quote}</mark>)}</p> : <p className="hint">The request doesn’t specify this detail.</p>}
-    <details className="fullRequest" key={piece.key}><summary>Read full request</summary>
+  return <div className="fullRequest" key={piece.key}>
+      {full}
+      {!spans.length && <p className="hint">The request doesn’t specify this detail.</p>}
       {spans.length>0 && <div className="quoteLinks">{spans.map((span,i)=>
         <button className="outline" key={span.start} onClick={event=>{
-          const mark=event.currentTarget.closest("details")?.querySelectorAll("mark")[i];
+          const mark=event.currentTarget.closest(".fullRequest")?.querySelectorAll("mark")[i];
           mark?.focus({preventScroll:true});
           mark?.scrollIntoView({block:"center"});
         }}>Jump to quote {i+1}</button>)}</div>}
-      {full}
-      <button className="link" onClick={event=>{
-        const details = event.currentTarget.closest("details");
-        if (details) details.open = false;
+      <button className="link" onClick={()=>{
         document.querySelector<HTMLElement>("#inspector .question h2")?.focus();
       }}>Return to question</button>
-    </details>
-  </>;
+  </div>;
 }
 
 type Update = (key: string, patch: Partial<Piece>) => void;

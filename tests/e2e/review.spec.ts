@@ -172,15 +172,14 @@ test("live intake renders the validated response for its own request", async ({p
   await page.getByLabel("01 / CLIENT REQUEST").fill(request);
   await page.getByRole("button",{name:"Find the missing pieces"}).click();
   await expect(page.locator(".piece")).toHaveCount(1);
-  await expect(page.locator(".excerpt mark")).toHaveText(source);
-  await expect(page.locator(".fullRequest .quote")).toBeHidden();
-  await page.getByText("Read full request").click();
+  await expect(page.locator(".fullRequest mark")).toHaveText(source);
+  await expect(page.locator(".fullRequest .quote")).toBeVisible();
   await expect(page.locator(".fullRequest .quote")).toContainText(request);
   await page.getByRole("button",{name:"Jump to quote 1"}).press("Enter");
   await expect(page.locator(".fullRequest mark")).toBeFocused();
   await expect(page.locator(".fullRequest mark")).toBeInViewport();
   await page.getByRole("button",{name:"Return to question"}).press("Enter");
-  await expect(page.locator(".fullRequest .quote")).toBeHidden();
+  await expect(page.locator(".fullRequest .quote")).toBeVisible();
   await expect(page.locator("#inspector .question h2")).toBeFocused();
   await expect(page.getByRole("button",{name:"Copy open questions"})).toBeDisabled();
   await page.getByRole("button",{name:"Open project brief"}).click();
