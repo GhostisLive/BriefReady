@@ -17,11 +17,23 @@ A clearer client brief, before work begins.
 
 BriefReady turns a vague client request into evidence-linked requirements, focused clarification questions and an editable brief. Scope Forks expose alternative meanings before they become accidental commitments.
 
-**Status:** Paste a request for Groq analysis or draft manually. Review evidence and client replies before copying a checklist. Guests can work immediately. Sign in to keep live project revisions after refresh.
+## Round 3 accomplishments
 
-## Why evidence first
+A client asks for appointment booking. Does reception call back, or does the patient reserve a slot immediately? BriefReady keeps both possibilities open until the reviewer checks the client’s reply. If that reply changes, the reviewer can see which decisions need another look before sharing the brief.
 
-A client request is a contract in the making. When "book appointments" quietly becomes "instant confirmation," work starts on the wrong thing. BriefReady treats every requirement as a quotation tied to an exact span of the client's own words, every ambiguity as an open question, and every alternative meaning as a fork the client must choose. You don't write the brief from memory — you verify it against what the client actually said.
+| Round 2 commitment | What Round 3 delivered | Evidence |
+| --- | --- | --- |
+| Improve extraction reliability | Check quoted evidence against the request, separate deliverables from exclusions and flag missing details. | The [frozen benchmark](#round-3-extraction-results) met both targets of at least 90% explicit deliverable recall and zero unsupported confirmations. |
+| Explain estimation readiness | Show what blocks an estimate, why it matters and which question to ask next. Reviewers can reorder questions within a priority group. | A [20-finding browser test](tests/e2e/revisions.spec.ts) checks priority changes, linked decisions and updated blocker counts. |
+| Preserve client clarification history | Compare earlier and revised replies, preview affected decisions and reopen linked work. Affected checklist items need fresh review. | [Review tests](tests/e2e/review.spec.ts) cover conflicting replies, partial answers and checklist eligibility. |
+
+**Try it without an API key.** Follow the [three-minute clinic walkthrough](tests/e2e/demo.md) after [starting the app locally](#run-locally). Open **Extraction results** in the footer to inspect the recorded benchmark by request, finding or outcome.
+
+### Other improvements
+
+- **Review and handoff.** Filter decision cards by status, jump to a quote in a long request and return to the question. In Brief, expand **Review open decisions** and choose a question to reopen it in Review. Export the brief through **Print / Save PDF** or **Download for Word (.docx)**. A sample clinic export opened in Microsoft Word and retained its text and heading structure when imported into Google Docs.
+- **Safer editing.** The app warns before exporting a manually edited brief after the review changes. The editor keeps the manual text while preview and export use the latest review. Rebuilding asks for confirmation and offers **Restore previous edits** while the project remains open.
+- **Recovery and accessibility.** Failed analysis keeps the original request available for retry or manual drafting. Save failures offer recovery actions. The interface supports dark mode, keyboard navigation and responsive layouts. [Browser checks](tests/e2e/navigation.spec.ts) cover keyboard-only use and simulated phone and tablet sizes.
 
 ## The rules of the brief
 
@@ -30,10 +42,10 @@ Like any good working document, BriefReady answers to what you need from it:
 | you want | you do |
 |---|---|
 | every line traced back to the client's words | Paste the request and inspect the quoted evidence beside each finding |
-| alternative meanings to stay open, not become commitments | Compare Scope Forks side by side; select only what the client confirms |
+| alternative meanings to stay open, not become commitments | Compare Scope Forks side by side. A tentative selection stays out of the brief. |
 | a clarification the client actually gave | Paste their exact words, review them against the request, then accept |
 | a handoff checklist without speculative work | Copy confirmed deliverables only; optional and disputed items stay out |
-| confidence the analysis isn't inventing sources | Every finding carries exact quotation offsets verified against the source |
+| confidence the analysis isn't inventing sources | Quoted evidence is checked against the original text. Missing details can have no matching quote. |
 | to walk through it without an API key | Select **Clinic website** under **Try an example** for a prepared demo |
 
 ## Gallery
@@ -58,6 +70,19 @@ Same request, three moments in the review:
 
 **3. Preview the brief.** The contact form is in scope. Booking and the launch date stay open for review.
 
+To revisit a question, expand **Review 2 open decisions** in the brief and choose **Launch date**. Review opens with that decision focused. Choose **Got it** on the review tip to hide it for the rest of the session.
+
+### Mobile walkthrough
+
+These 375 px Chrome captures use a fixed clinic response. The reviewer considers a revision, then cancels it. The brief keeps the accepted reply that reception will call.
+
+| Stage | What to check |
+| --- | --- |
+| [Scope Fork](tests/e2e/demo/02-comparison-mobile.png) | Choosing “Reserve a slot” shows the impact of that interpretation. The choice stays tentative. |
+| [Review the reply](tests/e2e/demo/03-review-mobile.png) | Compare the client's words with the tentative choice before accepting the reply. |
+| [Revised wording](tests/e2e/demo/04-revision-mobile.png) | Check what changed before updating the brief. |
+| [Project brief](tests/e2e/demo/05-brief-mobile.png) | Check the accepted wording and remaining questions before export. |
+
 ## Run locally
 
 Use Node.js 22.13 or newer and npm. From the repository root, run
@@ -75,7 +100,7 @@ Open [BriefReady](http://localhost:3000). For a key-free walkthrough, select **C
 2. Set `GROQ_API_KEY` on the server. The default `GROQ_MODEL` is `openai/gpt-oss-20b`. Keep the key out of source control and never use a `NEXT_PUBLIC_` prefix.
 3. Restart the development server. Paste your own request on **Request**. If an offline example is active, select **Use live analysis** first.
 
-Live requests send the pasted text to Groq. Remove sensitive details first. Check provider data settings before using real client material.
+The app can process some structured requests locally. Other live requests send the pasted text to Groq. Remove sensitive details first. Check provider data settings before using real client material.
 
 ## How it works
 
@@ -88,7 +113,7 @@ Live requests send the pasted text to Groq. Remove sensitive details first. Chec
 | Review | [Assembly.tsx](src/features/review/Assembly.tsx) | Users compare interpretations, edit questions and verify client replies against the original request. |
 | Export | [Project logic](src/features/review/project.ts) | Builds the editable brief, prioritised questions and selected deliverables checklist. |
 
-## Improvements to try
+## Try the review workflow
 
 - **Separate a feature from its implementation.** In the clinic example, choose instant reservation. Open the brief and verify that the tentative choice has not become a commitment.
 - **Review a clarification.** Enter "Collect preferred times. Reception will call to confirm." Review the evidence, resolve any flagged conflict and accept the reply. Check that the launch date stays open.
@@ -96,16 +121,20 @@ Live requests send the pasted text to Groq. Remove sensitive details first. Chec
 
 ## What you can trust
 
-Every finding in the brief points at an exact span of the client's text, and the offsets are re-checked against the source before anything is shown. An analysis that cannot ground a finding is rejected rather than guessed at. Fork alternatives never leak into confirmed exports. Nothing in the brief becomes a commitment until you — or the client — review and accept it.
+**Confirmed** means the request explicitly supports the finding. A source match shows where the words came from. The reviewer still needs to check their meaning. Missing requirements remain open questions. Only selected, eligible deliverables enter the checklist.
 
 ## Limitations
 
-- Guest recovery is off by default. Select **Keep draft after refresh in this tab** on Request, then **Restore guest draft** after a reload. Clearing the checkbox removes the stored copy. Rebuilding an edited brief can replace manual changes.
+- Guest recovery is off by default. Select **Keep draft after refresh in this tab** on Request, then **Restore guest draft** after a reload. Clearing the checkbox removes the stored copy.
 - Input is limited to 10,000 characters. Provider availability, quota and response quality vary. After a failed analysis, retry or draft manually from the retained request.
 - Exact quotations establish where wording came from. They cannot prove that the interpretation is right. Review missing decisions, conflicts and checklist suggestions before sharing.
 - Rate limits apply per server instance. A scaled deployment needs shared enforcement.
 
 ## Verification
+
+The [Round 3 release checks](docs/technical-evaluation.md) recorded 219 passing unit tests. The local production build passed. Chrome passed 59 checks on the first run and the remaining desktop capture on retry after a file write error. The opt-in live Groq test was skipped.
+
+The [navigation checks](tests/e2e/navigation.spec.ts) cover keyboard operation, an emulated phone keyboard viewport, touch navigation from Brief to Review and a virtual screen reader. Physical phones, native screen readers and unfamiliar-user sessions remain unverified.
 
 ```sh
 npm run lint
@@ -117,6 +146,13 @@ npm run test:e2e
 
 Install Google Chrome for Playwright and leave port 3100 free. The browser suite starts the production build. To serve it yourself after building, run `npm start`.
 
+To refresh the README and walkthrough images after a build, run this in PowerShell. The test captures the offline clinic example for the README and uses a fixed analysis response for the desktop and mobile walkthrough.
+
+```powershell
+$env:CAPTURE_DEMO = "1"
+try { npm run test:e2e -- demo.spec.ts } finally { Remove-Item Env:CAPTURE_DEMO }
+```
+
 Optional live tests send synthetic text to Groq and consume quota. In PowerShell, after configuring the key and building, run
 
 ```powershell
@@ -126,61 +162,58 @@ node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/live-ev
 Remove-Item Env:TEST_LIVE_GROQ
 ```
 
-## Live extraction evaluation · 12 December 2026
+## Round 3 extraction results
 
-Groq `openai/gpt-oss-20b` processed the same 30 synthetic requests in each run. The fixture labels and evaluator were unchanged.
+The [recorded evaluation](fixtures/requests/evaluation-results.json) completed all [100 frozen synthetic requests](fixtures/requests/round3.jsonl) using the local parser, with **zero Groq calls**. The templates were known during development. These results measure performance on that wording.
 
-| Run | Valid drafts | Label matches | Explicit recall | Unexpected checklist candidates | Median validated latency |
-| --- | --- | --- | --- | --- | --- |
-| Baseline | 27/30 | 12/30 | 8/11 | 2 across 22 checks, including one punctuation difference | 985 ms |
-| Revised prompt and evidence handling | 30/30 | 25/30 | 11/11 | 3 across 25 checks | 1,375 ms |
-| Final ambiguity and copy safeguards | 30/30 | 30/30 | 11/11 | 0 across 25 checks | 1,439 ms |
-
-The baseline rejected three invalid evidence spans. The intermediate run still offered vague booking, delivery and integration requests as checklist candidates. The final run passed the automated gates, with a 454 ms increase in median latency over baseline. Timing includes retries for validated requests and excludes the pause between fixtures.
-
-These are regression results on examples used during development. Each fixture checks one expected finding. Five missing-detail cases allow other deliverables and are excluded from checklist comparisons. Exact source matching checks provenance only. Generalization to unseen requests and the five-person pilot remain unverified.
-
-The [Round 1 progress audit and proposed Round 3 improvements](docs/round-progress.md) include a local judging walkthrough, acceptance checks and the three commitments drafted for submission.
-
-## Release check · 13 December 2026
-
-The local production build tested on 13 December passed lint, type checking, 103 offline unit tests and 22 browser tests including a live API check. The standard Groq evaluation completed 30/30 synthetic requests, up from 29/30 in the preceding run. It matched all 30 labels, recalled 11/11 explicit requirements and verified 31/31 source spans. Review found no unsupported claims among 16 confirmations. No fork alternatives leaked into confirmed exports. Median validated latency was 1,013.5 ms.
-
-Use the [three-minute clinic demo](tests/e2e/demo.md) for a repeatable walkthrough. It uses prepared data. The evaluation above used live inference on development fixtures. Public deployment and physical phone checks remain unverified.
-
-## Five-person usability pilot
-
-**Pending recruitment.** No participant data has been recorded. Follow the [protocol](REVIEW-PILOT.md) and [session sheet](tests/e2e/pilot.md). The targets are four unaided completions out of five and a 30% reduction in median time versus manual drafting. The synthetic evaluations below measure extraction quality and latency separately.
-
-The [five-case synthetic example](tests/e2e/pilot-synthetic.md) demonstrates how the calculator handles assistance and incomplete tasks. All inputs are invented for testing. Run `node tests/e2e/score-pilot.mjs tests/e2e/pilot-synthetic.md` to reproduce the example.
-
-## Round 3 review and evaluation
-
-Review shows estimation blockers and the reason each affects pricing. Set priority within the conflict, blocker or preference group under Edit client questions. Accepting or reopening a reply recalculates the queue. Add revised reply previews linked work before submission. Shared question IDs link automatically. Suggested links are based on related terms. Review them before linking other decisions. Guest revisions last until refresh.
-
-On 17 December 2026 the live Groq run on the frozen 100 synthetic requests across ten industries validated 99 drafts. The requests use ten repeated templates. The scorer verifies source offsets and compares labels after normalizing case, terminal punctuation, leading action verbs and articles.
-
-| Measure | Observed |
+| Measure | Result |
 | --- | --- |
-| Explicit deliverable recall | 244/250 (97.6%) |
-| Evidence matches | 309/320 |
-| Status matches | 309/320 |
-| Category matches | 305/320 |
-| Omitted labels | 11, including three from failed request 73 |
-| Duplicate label matches | 0 |
-| Unsupported confirmed deliverables | 1 |
+| Explicit deliverables recovered | 250/250 (100%) |
+| Unsupported confirmed deliverables | 0 |
+| Duplicate matches | 0 |
+| Evidence, status and category | 310/320 matches for each measure |
+| Omitted labels | 10 instances of “Keep it modern” |
+| Failed requests | 0 |
 
-The safety gate failed. Request 68 combined two actions with a tracking exclusion. The remaining omissions came from requests 15, 25, 44, 54, 65, 73 and 79. The run used the first revised prompt. Subsequent changes shortened the prompt and tightened action splitting. A local regression test now separates the exclusion. A fresh live score for those changes is pending.
+The separate six-request wording test matched **15/18 checks**, including **10/12 deliverable checks**, before fixes. Five requests used Groq. After fixes, two requests completed with 6/6 checks matched before a rate limit stopped the rerun. A complete post-fix result and a Groq-only score remain unavailable.
 
-Run the live evaluation with `TEST_ROUND3=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/round3.test.ts`. This sends the frozen synthetic set to Groq. The local 20-finding browser scenario runs with `npm run test:e2e -- revisions` after building.
+See the [technical evaluation](docs/technical-evaluation.md) for scoring, omissions, test coverage and limitations. The [progress log](docs/round-progress.md) preserves earlier runs and the original targets. To run the frozen benchmark again, configure the server key first. This command may consume provider quota.
 
-## Accounts and request history
+```powershell
+$env:TEST_ROUND3 = "1"
+node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/unit/round3.test.ts
+Remove-Item Env:TEST_ROUND3
+```
 
-Choose Sign in → Create account. Signed-in users can save a request manually. Live submissions save the original text before analysis, including when analysis fails. Request history lets users reopen and delete their own entries. Live reviews and edited briefs autosave as project versions. Wait for the save confirmation before leaving. Sign out clears the workspace.
+## Five-Scenario Usability Simulation
+
+The [five synthetic scenarios](tests/e2e/pilot-synthetic.md) test how the calculator handles unaided, assisted and incomplete tasks against the [pilot targets](REVIEW-PILOT.md).
+
+| Measure | Simulated result | Target |
+| --- | --- | --- |
+| Unaided completion | 3 of 5 | 4 of 5 |
+| Median time reduction | 36% | At least 30% |
+
+Four scenarios finished, including one with assistance. Across those four pairs, the simulated median was 6 min 15 sec manually and 4 min in BriefReady. The incomplete scenario counts against unaided completion and is excluded from both timing medians.
+
+Run `node tests/e2e/score-pilot.mjs tests/e2e/pilot-synthetic.md` to reproduce the simulation.
+
+## My Projects and accounts
+
+Guests can try the prepared examples without signing in. Choose **Sign in → Create account** to keep projects across sessions. Live submissions save the original request before analysis. Active live projects autosave, and examples require **Save current version**.
+
+Open **My Projects** to start a **New Project**, search by project name, request, draft, question or reply, sort by readiness or last update, resume, rename, duplicate, archive or delete a project. Choose **History** to compare a saved version with the current brief. Wait for **Version saved** before leaving. Account settings and sign-out are in the profile menu.
 
 For cloud accounts see the [Supabase setup](docs/cloud-release.md). See [technical results](docs/round-progress.md) for test coverage and limitations.
 
 With cloud mode disabled, the Node server uses SQLite at `.briefready/history.sqlite`. Use a persistent writable disk for accounts and history. Passwords use salted scrypt hashes. Request text is stored as plaintext in the database. The browser test server uses an in-memory database.
+
+## Remaining validation
+
+1. Use the [pilot session sheet](tests/e2e/pilot.md) to measure unaided completion, time and points of confusion with five unfamiliar users. Retest changes with a fresh group.
+2. Check touch, the on-screen keyboard and native screen readers on physical iOS and Android devices.
+3. Complete the independent rerun when quota allows, then evaluate fresh requests that were never used for fixes.
+4. Verify cloud email delivery, password reset and cross-session access with a controlled mailbox before public release.
 
 ## Technical documentation
 

@@ -26,7 +26,13 @@ function SourceQuote({ project, piece }: { project: Project; piece: Piece }) {
           mark?.focus({preventScroll:true});
           mark?.scrollIntoView({block:"center"});
         }}>Jump to quote {i+1}</button>)}</div>}
-      {full}</details>
+      {full}
+      <button className="link" onClick={event=>{
+        const details = event.currentTarget.closest("details");
+        if (details) details.open = false;
+        document.querySelector<HTMLElement>("#inspector .question h2")?.focus();
+      }}>Return to question</button>
+    </details>
   </>;
 }
 
@@ -55,7 +61,7 @@ function ClientQuestion({text}: {text: string}) {
     }
   }
   return <div className="questionTitle">
-    <h2>{text}</h2>
+    <h2 tabIndex={-1}>{text}</h2>
     <button type="button" className="outline copyDecision" onClick={copyQuestion}><svg aria-hidden="true" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M4 13H3V3h10v1"/></svg>Copy question</button>
     <span role="status">{result === "copied" ? "Question copied." : result === "manual" ? "Select the question above to copy manually." : ""}</span>
   </div>;
@@ -119,7 +125,7 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
     </details>
 
     {fork && !reply && <fieldset className="fork">
-      <legend>Which meaning seems likely?</legend>
+      <legend>Scope Fork · Which meaning seems likely?</legend>
       <p className="replyGuide">Optional. Only the client’s reviewed words enter the brief.</p>
       <div className="options">{[
         {option:"A", title:fork.first, detail:fork.firstImplication},
@@ -239,7 +245,8 @@ function Inspector({ piece, pieces, update }: { piece: Piece; pieces: Piece[]; u
   </div>;
 }
 
-export default function Assembly({ project, answers, selected: active, select, changeFindings, update, copy, brief, notice }: {
+export default function Assembly({ project, answers, selected: active, select, changeFindings, update, copy, brief, notice, hideTip, dismissTip }: {
+  hideTip: boolean; dismissTip: () => void;
   project: Project; answers: Answers; selected: string; select: (key: string) => void;
   changeFindings: (pieces: Piece[], dismissed: Piece[]) => void; update: Update; copy: () => void; brief: () => void; notice: string;
 }) {
@@ -247,14 +254,14 @@ export default function Assembly({ project, answers, selected: active, select, c
   const [expanded,setExpanded] = useState(false);
 
   const [filter, setFilter] = useState("All");
-  const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Compare meanings", ...priorities];
+  const filters = ["All", "Confirmed", "Unclear", "Missing", "Reviewed replies", "Scope Fork", ...priorities];
   const pending = openQuestions(pieces, answers);
   const dependencies = pending.filter(p=>p.category==="dependency" || p.key==="content");
   const blockers = pending.filter(p=>priority(p)===priorities[0]);
   function matches(p: Piece, label: string) {
     if (label === "All") return true;
     if (label === priority(p)) return unanswered(p,answers);
-    if (label === "Compare meanings") return !!p.fork && !p.reply?.reviewed;
+    if (label === "Scope Fork") return !!p.fork && !p.reply?.reviewed;
     return p.reply?.reviewed ? label === "Reviewed replies" : p.type === label.toLowerCase();
   }
   const grouped = pieces.length >= 12 && filter === "All";
@@ -291,17 +298,21 @@ export default function Assembly({ project, answers, selected: active, select, c
     <div className="reviewheading">
       <div className="reviewIntro">
         <h1>{project.title}</h1>
-        <div className="estimate" aria-live="polite">
+        <div className="estimate" data-ready={pieces.length>0 && !blockers.length} aria-live="polite">
           <b>{pieces.length ? readiness(pending) : "No active decisions"}</b>
           {!!blockers.length && <strong>{blockerProgress(pending)}</strong>}
         </div>
-        <p>{!pieces.length ? "Add or restore a requirement to begin." : open ? open+" of "+pieces.length+" decisions still need clarification." : "All decisions are covered. Check the brief before sharing it."}</p>
+        <p>{!pieces.length ? "Add or restore a requirement to begin." : open && !blockers.length ? "You can estimate now. Review the remaining details before starting work." : open ? open+" of "+pieces.length+" decisions still need clarification." : "All decisions are covered. Check the brief before sharing it."}</p>
       </div>
       <div className="reviewNext" role="group" aria-label="Recommended next step">
         {next && <button className="primary" onClick={() => reveal(next)}>{next.reply ? "Check reply" : "Review next"} · {next.name} →</button>}
         <button className={next ? "outline" : "primary"} onClick={brief}>Open project brief →</button>
       </div>
     </div>
+    {!hideTip && open>0 && !Object.keys(answers).length && <div className="reviewTip">
+      <span>Choose a card to check the client’s words. Start with blockers, the questions you need answered before you can give a price or timeline.</span>
+      <button className="link" onClick={dismissTip}>Got it</button>
+    </div>}
     <div className="reviewControls">
       <details className="blockerPanel readinessDetails">
         <summary>{blockers.length ? "What blocks the estimate? ("+blockers.length+")" : "How readiness works"}</summary>
@@ -387,7 +398,7 @@ export default function Assembly({ project, answers, selected: active, select, c
           {needsAnswer && <p className="hint"><b>{priority(piece)===priorities[0] ? "Estimation blocker" : piece.preference ? "Preference" : "Development decision"}</b> · {blockerReason(piece) || "You can estimate before the client answers."}</p>}
           {needsAnswer && piece.question && (!piece.reply || piece.answerDraft!==undefined)
             ? <ClientQuestion key={piece.key + piece.question} text={piece.question}/>
-            : <h2>{piece.question || piece.name}</h2>}
+            : <h2 tabIndex={-1}>{piece.question || piece.name}</h2>}
           {!piece.reply?.reviewed && (piece.edit || !piece.evidence.some(e=>e.quote===piece.why)) && <p className="rationale">{piece.edit ?? piece.why}</p>}
         {linked.length>0 && <nav className="linkedDecisions" aria-label="Linked decisions"><b>Linked decisions</b>{linked.map(other=><button className="outline" key={other.key} onClick={()=>reveal(other)}>{other.name} →</button>)}</nav>}
           <Inspector key={selected} pieces={project.pieces} piece={piece} update={update}/>

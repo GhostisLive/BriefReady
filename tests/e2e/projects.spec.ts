@@ -79,3 +79,25 @@ test("signed-in drafts autosave, resume and delete",async ({page,baseURL})=>{
   await page.locator("dialog.confirmation").getByRole("button",{name:"Delete permanently"}).click();
   await expect(page.getByRole("button",{name:"Sign in"})).toBeVisible();
 });
+
+test("New Project opens a blank request and protects unsaved work",async ({page})=>{
+  await page.route("**/api/account**",route=>route.fulfill({json:{name:"tester",versions:[]}}));
+  await page.setViewportSize({width:375,height:812});
+  await page.goto("/");
+  const projects=page.getByRole("button",{name:"My Projects"});
+  const create=page.getByRole("button",{name:"New Project",exact:true});
+  await page.getByRole("button",{name:"Dark mode"}).click();
+  await projects.click();
+  await create.click();
+  await expect(page.locator("#request")).toHaveValue("");
+  await expect(page.locator("html")).toHaveClass("dark");
+  await page.locator("#request").fill("Keep my draft");
+  await projects.click();
+  await create.click();
+  await page.getByRole("button",{name:"Cancel"}).click();
+  await expect(create).toBeVisible();
+  await create.click();
+  await page.getByRole("button",{name:"Discard and start new"}).click();
+  await expect(page.locator("#request")).toHaveValue("");
+  await expect(projects).toBeVisible();
+});

@@ -26,18 +26,20 @@ const briefHeadings = ["Exclusions","Client responsibilities","Dependencies","As
 
 async function downloadDocx(text:string) {
   const {Document,Paragraph,HeadingLevel,Packer,Footer,PageNumber,TextRun,AlignmentType} = await import("docx");
-  const children = text.split("\n").map((line,index)=>{
+  const lines = text.split("\n");
+  const children = lines.flatMap((line,index)=>{
+    if (!line.trim()) return [];
     const section = briefHeadings.includes(line);
     const heading = index===0 ? HeadingLevel.TITLE : section ? HeadingLevel.HEADING_1 :
       priorities.some(label=>label===line) ? HeadingLevel.HEADING_2 : undefined;
-    return new Paragraph({children:[new TextRun({text:line, font:heading ? "Calibri" : "Georgia", color:heading ? "254C3C" : "23372E", size:index===0 ? 36 : heading ? 26 : 22, bold:!!heading})], heading, keepNext:!!heading, widowControl:true,
-      spacing:{before:section ? 180 : 0, after:80, line:300}});
+    return new Paragraph({children:[new TextRun({text:line, font:heading ? "Calibri" : "Georgia", color:heading ? "254C3C" : "23372E", size:index===0 ? 36 : heading ? 26 : 22, bold:!!heading})], heading, keepNext:!!heading || (/^(?:• |\d+\. )/.test(line) && !!lines[index+1]?.trim()), keepLines:line.length<350, widowControl:true,
+      spacing:{before:section ? 240 : index && !lines[index-1].trim() ? 140 : 0, after:80, line:300}});
   });
   const footer = new Footer({children:[new Paragraph({
     alignment:AlignmentType.RIGHT,
     children:[new TextRun({children:["BriefReady   /   ", PageNumber.CURRENT],size:18,color:"53675D"})]
   })]});
-  const blob = await Packer.toBlob(new Document({sections:[{children,footers:{default:footer}}]}));
+  const blob = await Packer.toBlob(new Document({sections:[{properties:{page:{margin:{top:1080,bottom:1080,left:1200,right:1200}}},children,footers:{default:footer}}]}));
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "BriefReady.docx";
@@ -46,6 +48,7 @@ async function downloadDocx(text:string) {
 }
 
 export default function Workspace({ cloud, initialDemo, children }: { children:React.ReactNode; cloud:boolean; initialDemo: boolean }) {
+  const [dark,setDark] = useState(false);
   const [session, setSession] = useState(0);
   const [versions, setVersions] = useState<Snapshot[]>([]);
   const [name,setName] = useState<string|null>(null);
@@ -118,12 +121,13 @@ export default function Workspace({ cloud, initialDemo, children }: { children:R
     setVersions(current=>current.filter(version=>version.id!==id));
     setSync("Project deleted.");
   }
-  return <ProjectSession offline={offline} expired={expired} expire={()=>setExpired(true)}
+  return <ProjectSession dark={dark} setDark={setDark} offline={offline} expired={expired} expire={()=>setExpired(true)}
     failedVersion={failedVersion} loadError={loadError} reloadAccount={()=>{setLoadError(false);setReload(value=>value+1)}}
     dashboard={children} guest={guest && !name} cloud={cloud} key={session} name={name} setName={setName} sync={sync} versions={versions} save={save} removeProject={removeProject} initialDemo={initialDemo && session === 0} reset={() => setSession(session + 1)}/>;
 }
 
-function ProjectSession({ offline, expired, expire, failedVersion, loadError, reloadAccount, dashboard, guest, cloud, initialDemo, reset, versions, save, name, setName, sync, removeProject }: {
+function ProjectSession({ dark, setDark, offline, expired, expire, failedVersion, loadError, reloadAccount, dashboard, guest, cloud, initialDemo, reset, versions, save, name, setName, sync, removeProject }: {
+  dark:boolean; setDark:(value:boolean)=>void;
   offline:boolean; expired:boolean; expire:()=>void; failedVersion:Snapshot|null;
   loadError:boolean; reloadAccount:()=>void;
   dashboard:React.ReactNode;
@@ -148,14 +152,10 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
   const [sort,setSort] = useState("Last updated");
   const [filter,setFilter] = useState("Active");
   const [undo,setUndo] = useState<Project|null>(null);
-  const [dark,setDark] = useState(false);
-  useEffect(()=>{
-    document.documentElement.classList.remove("dark");
-    const frame = requestAnimationFrame(()=>setDark(false));
-    return ()=>cancelAnimationFrame(frame);
-  },[]);
+
   const [saved,setSaved] = useState("");
   const [screen, setScreen] = useState<Screen>(initialDemo ? "Review" : "Request");
+  const [reviewTipDismissed, setReviewTipDismissed] = useState(false);
   const [project, setProject] = useState<Project | null>(initialDemo ? example : null);
   const [sample, setSample] = useState<Project | null>(initialDemo ? example : null);
   const demo = !!sample;
@@ -254,8 +254,13 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
   const active = latest.find(version=>version.id===projectId);
   const visible = (filter==="History" ? versions : latest).filter(version=>{
     if (filter!=="History" && version.archived!==(filter==="Archived")) return false;
-    return (version.project.title+" "+version.draft+" "+version.project.source).toLowerCase().includes(search.trim().toLowerCase());
+    const query = search.trim().toLowerCase();
+    if (!query) return true;
+    const {title,source,pieces} = version.project;
+    return [title,source,version.draft,...pieces.flatMap(p=>[p.name,p.question,p.reply?.text])]
+      .some(value=>value?.toLowerCase().includes(query));
   });
+  if (sort==="Last updated") visible.sort((a,b)=>b.created-a.created);
   if (sort==="Name") visible.sort((a,b)=>a.project.title.localeCompare(b.project.title));
   if (sort==="Readiness") visible.sort((a,b)=>{
     const left = projectProgress(a.project);
@@ -309,13 +314,20 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
     return ()=>window.removeEventListener("beforeunload",warn);
   },[warnOnExit]);
 
-  function navigate(next: Screen) {
+  function navigate(next: Screen, decisionKey?: string) {
+    if (decisionKey) setSelected(decisionKey);
     setLibrary(false);
     setComparison(null);
     notify("");
     setFallback("");
     setScreen(next);
     requestAnimationFrame(()=>{
+      const inspector = decisionKey && document.getElementById("inspector");
+      if (inspector) {
+        inspector.focus({preventScroll:true});
+        inspector.scrollIntoView({block:"start"});
+        return;
+      }
       document.querySelector<HTMLElement>("main")?.focus({preventScroll:true});
       window.scrollTo({top:0,behavior:"instant"});
     });
@@ -450,6 +462,18 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
     setStale(false);
     notify("Brief regenerated.");
   }
+  const newProject = <button className={library ? "primary newProject" : "primary resetProject"} disabled={busy} onClick={async () => {
+      if ((!library || unsaved) && !await ask({
+        title:"Start a new project?",
+        message:unsaved ? "You’ll lose unsaved changes to this request, review and brief. Cancel to keep working." : "This will clear your workspace. Saved projects will stay in My Projects.",
+        action:unsaved ? "Discard and start new" : "Start new project", destructive:unsaved
+      })) return;
+      if(guest && remember) forgetGuest();
+      reset();
+    }}>
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 2v14M2 9h14"/></svg>
+      {library ? "New Project" : "Start new project"}
+    </button>;
   return <div className="briefready">
     {confirmation}
     <header><div className="brand"><svg viewBox="0 0 32 32" aria-hidden="true">
@@ -582,7 +606,8 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
         </div>}
       </form>
     </div>}
-    {screen === "Review" && project && hasReview && <Assembly project={project} answers={answers} selected={selected} changeFindings={(next,dismissed)=>{
+    {screen === "Review" && project && hasReview && <Assembly project={project} answers={answers} selected={selected}
+      hideTip={reviewTipDismissed} dismissTip={()=>setReviewTipDismissed(true)} changeFindings={(next,dismissed)=>{
       setUndo(project);
       setProject({...project,pieces:next,dismissed});
       if(manual!==null) setStale(true);
@@ -618,9 +643,12 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
           <span>{pieces.length-open.length} of {pieces.length} decisions covered</span>
           <b>{pieces.length ? readiness(open) : "No active decisions"}</b>
           <strong>{blockerProgress(open)}</strong>
-          {open.length > 0 && <button className="link" onClick={() => { setSelected(open[0].key); navigate("Review"); }}>
-            Review {open.length} open decision{open.length === 1 ? "" : "s"} →
-          </button>}
+          {open.length > 0 && <details className="openDecisions">
+            <summary>Review {open.length} open decision{open.length === 1 ? "" : "s"}</summary>
+            {open.map(item=><button className="outline" key={item.key} onClick={()=>navigate("Review",item.key)}>
+              <b>{item.name}</b><span>{item.question}</span>
+            </button>)}
+          </details>}
         </div> : hasReview ? <p>All decisions dismissed. Restore or add work in Review.</p> : <p>Manual draft · Check the original request, add confirmed scope and list your open questions.</p>}
       </div>
       {!!open.length && <details className="clientEmail">
@@ -711,7 +739,7 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
     </div>}
     </>}
     {name && library && <section className="accountPanel library" aria-label="My projects">
-      <LibraryTitle/>
+      <div className="libraryHeading"><LibraryTitle/>{newProject}</div>
       <div className="libraryBar">
         <span>Active projects save automatically. Save examples manually.</span>
         {project && <button className="outline" disabled={syncing || offline || expired || !!failedVersion} onClick={checkpoint}>Save current version</button>}
@@ -872,18 +900,7 @@ function ProjectSession({ offline, expired, expire, failedVersion, loadError, re
         </div>)}
       </article>)}
     </section>}
-    {!library && project && <button className="primary resetProject" disabled={busy} onClick={async () => {
-      if (!await ask({
-        title:"Start a new project?",
-        message:unsaved ? "You’ll lose unsaved changes to this request, review and brief. Cancel to keep working." : "This will clear your workspace. Saved projects will stay in My Projects.",
-        action:unsaved ? "Discard and start new" : "Start new project", destructive:unsaved
-      })) return;
-      if(guest && remember) forgetGuest();
-      reset();
-    }}>
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 2v14M2 9h14"/></svg>
-      Start new project
-    </button>}
+    {!library && project && newProject}
     </main><footer className="footer">{dashboard}<span>{name ? saveNotice || "Live projects autosave to your account." : storageError ? "Guest mode · Copy your draft before leaving." : remember && !demo ? "Guest mode · Saved in this tab." : "Guest mode · No sign-in needed. Refreshing clears this session."}</span><div className="dots" aria-hidden="true">{pieces.map(p => <span key={p.key} className={answers[p.key] ? "answered" : p.type === "confirmed" ? "full" : ""}/>)}</div>
       <span className="mono" aria-live="polite">{project ? "DRAFT · " + open.length + " OPEN DECISION" + (open.length === 1 ? "" : "S") : "DRAFT"}</span>
     </footer>

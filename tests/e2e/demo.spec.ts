@@ -163,3 +163,23 @@ test.describe("first visit on a phone",()=>{
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
 });
+
+if (process.env.CAPTURE_DEMO==="1") test("capture README clinic journey",async({page})=>{
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto("/");
+  await page.getByText("Try the clinic example offline").click();
+  const capture = async (name:string)=>{
+    await page.evaluate(()=>document.fonts.ready.then(()=>window.scrollTo(0,0)));
+    await page.screenshot({path:"screenshots/"+name+".png",animations:"disabled",fullPage:true});
+  };
+  await capture("request");
+  await page.getByText("Find the missing pieces").click();
+  await expect(page.locator("#inspector")).toHaveAccessibleName("Appointment booking");
+  await capture("review");
+  await page.getByText("Open project brief").click();
+  await page.getByRole("button",{name:"Preview",exact:true}).click();
+  await capture("brief");
+  await page.locator(".openDecisions summary").click();
+  await page.locator(".openDecisions button").filter({hasText:"Launch date"}).click();
+  await expect(page.locator("#inspector")).toHaveAccessibleName("Launch date");
+});

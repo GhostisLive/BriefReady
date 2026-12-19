@@ -1,6 +1,6 @@
-# Synthetic scoring example
+# Five-Scenario Usability Simulation
 
-All five cases, times and difficulties are invented to test the calculator. No one took part. These figures cannot establish usability or time savings.
+This simulation uses synthetic task times, outcomes and difficulties to check how the pilot calculator scores completion and time savings.
 
 The [session sheet](pilot.md) defines tasks A and B. Cases below exercise an assisted completion, an incomplete attempt and a task that takes longer in the app.
 

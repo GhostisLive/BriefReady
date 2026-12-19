@@ -66,7 +66,7 @@ if(process.env.BRIEFREADY_READER) test("virtual screen reader follows the clinic
   await page.locator(".submit").click();
   await page.locator(".reviewNext .primary").click();
   const review=await read();
-  for(const name of ["Recommended next step","Appointment booking","Client answer","What blocks the estimate"])
+  for(const name of ["Recommended next step","Appointment booking","Scope Fork","Client answer","What blocks the estimate"])
     expect(review).toContain(name);
   await page.getByText("Open project brief").click();
   expect(await read()).toContain("Download for Word");
@@ -90,4 +90,23 @@ test("review keeps the question and evidence together with details on demand",as
   await expect(question).toBeInViewport({ratio:1});
   expect((await question.boundingBox())!.y).toBeGreaterThan(await page.locator(".reviewNext").evaluate(el=>el.getBoundingClientRect().bottom));
   await page.screenshot({path:info.outputPath("answer.png")});
+});
+
+test.describe("Touch navigation between Brief and Review",()=>{
+  test.use({isMobile:true,hasTouch:true,viewport:{width:360,height:740}});
+  test("return to a specific question without repeating onboarding", async({page})=>{
+    await page.goto("/");
+    await page.locator(".tryClinic").tap();
+    await page.locator(".submit").tap();
+    await page.locator(".reviewTip button").tap();
+    await page.getByText("Open project brief").tap();
+    await page.locator(".openDecisions summary").tap();
+    await page.locator(".openDecisions button").filter({hasText:"Launch date"}).tap();
+    const inspector = page.locator("#inspector");
+    await expect(inspector).toHaveAccessibleName("Launch date");
+    await expect(inspector).toBeFocused();
+    await expect(page.locator(".reviewTip")).toHaveCount(0);
+    await expect(inspector.locator(".question h2").first()).toBeInViewport();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  });
 });

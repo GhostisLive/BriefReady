@@ -1276,3 +1276,34 @@ body {
 .briefready .replyImpact p { font-size:15px; line-height:1.5; margin:0; overflow-wrap:anywhere }
 .briefready .replyImpact p + p { margin-top:6px }
 .dark .briefready .replyImpact { background:#253e34; border-color:#9ed4b2 }
+
+.libraryHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px }
+.libraryHeading .libraryTitle { padding:0 }
+.briefready .libraryHeading .newProject { display:inline-flex; gap:8px; align-items:center; justify-content:center; min-height:44px }
+@media (max-width:440px) {
+  .libraryHeading .newProject { width:100% }
+}
+
+.reviewTip {
+  display:flex; align-items:center; gap:16px; margin:12px 0;
+  padding:6px 14px; background:#64855316; border-left:3px solid #739969;
+  font-size:14px; line-height:1.5;
+}
+.reviewTip button { flex:none; min-height:44px }
+.estimate[data-ready=true] b { background:#dcebd6; color:#224633; padding:5px 10px; border-radius:6px }
+.dark .estimate[data-ready=true] b { background:#294d3d; color:#d6f5df }
+.briefready .openDecisions { flex-basis:100%; width:100%; min-width:0 }
+.openDecisions summary { cursor:pointer; font-weight:650; padding:12px 0; min-height:44px }
+.briefready .fullRequest > .link, .briefready .reviewTip button { min-height:44px; min-width:44px }
+.briefready .openDecisions button {
+  display:grid; text-align:left; width:100%; margin-bottom:6px; gap:3px;
+  font-size:14px; overflow-wrap:anywhere; white-space:normal;
+}
+.openDecisions span { font-weight:400 }
+#inspector .question h2 { scroll-margin-block:130px }
+@media print {
+  .openDecisions,.reviewTip { display:none }
+  .draftPreview :is(.briefItem,.briefDecision) { break-after:avoid }
+  .draftPreview .evidenceLine { break-before:avoid }
+  .draftPreview div { orphans:3; widows:3 }
+}

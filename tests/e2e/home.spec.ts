@@ -94,7 +94,7 @@ test("offline clinic review preserves edits, evidence and preview on a narrow ph
   await page.goto("/");
   await page.getByLabel("Offline example").selectOption("Clinic website");
   await page.getByRole("button",{name:/Find the missing/}).click();
-  await page.getByRole("button",{name:/^Compare meanings/}).click();
+  await page.getByRole("button",{name:/^Scope Fork/}).click();
   await expect(page.getByRole("radio")).toHaveCount(4);
   await page.getByLabel("Client answer").fill("Please call first.");
   await page.getByText("Edit explanation").click();
@@ -114,7 +114,9 @@ test("offline clinic review preserves edits, evidence and preview on a narrow ph
   await expect(page.getByRole("article")).toContainText("<em>Edited</em>");
   await page.getByText("Edit brief").click();
   await expect(page.locator("#brief")).toHaveValue("To be confirmed\n<em>Edited</em>");
-  await page.getByRole("button",{name:/Review \d+ open decision/}).click();
+  await page.locator(".openDecisions summary").click();
+  await page.locator(".openDecisions button").last().click();
+  await expect(page.locator("#inspector")).toBeFocused();
   await expect(page.locator("#inspector")).toBeVisible();
   await page.getByText("Open project brief").click();
   await expect(page.locator("#brief")).toHaveValue("To be confirmed\n<em>Edited</em>");

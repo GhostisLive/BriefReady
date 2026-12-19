@@ -179,6 +179,9 @@ test("live intake renders the validated response for its own request", async ({p
   await page.getByRole("button",{name:"Jump to quote 1"}).press("Enter");
   await expect(page.locator(".fullRequest mark")).toBeFocused();
   await expect(page.locator(".fullRequest mark")).toBeInViewport();
+  await page.getByRole("button",{name:"Return to question"}).press("Enter");
+  await expect(page.locator(".fullRequest .quote")).toBeHidden();
+  await expect(page.locator("#inspector .question h2")).toBeFocused();
   await expect(page.getByRole("button",{name:"Copy open questions"})).toBeDisabled();
   await page.getByRole("button",{name:"Open project brief"}).click();
   await expect(page.getByRole("textbox",{name:"PROVIDE A MAP",exact:true})).toHaveValue(/Venue map/);
